@@ -28,35 +28,66 @@ test('north feed is one board with 27 numbers', () => {
   assert.strictEqual(b.G8, undefined);
 });
 
-const south = { DB: ['788406'], G1: ['56544'], G2: ['75844'], G3: ['14157', '77931'], G4: ['17051'], G5: ['2739'], G6: ['1970', '0999', '2972'], G7: ['002'], G8: ['45'] };
-
-test('south prizes', () => {
-  const sum = (n) => X.checkTicket(n, south, 'mn').map((w) => w.key).sort().join(',');
-  assert.strictEqual(sum('788406'), 'DB');
-  assert.strictEqual(sum('188406'), 'PDB');
-  assert.strictEqual(sum('788416'), 'KK');
-  assert.strictEqual(sum('788411'), '');
-  assert.strictEqual(sum('156544'), 'G1');
-  assert.strictEqual(sum('112739'), 'G5');
-  assert.strictEqual(sum('123002'), 'G7');
-  assert.strictEqual(sum('123445'), 'G8');
-  assert.strictEqual(sum('900000'), '');
+test('parseBets validates and parses bet lines', () => {
+  const r = X.parseBets('12\n45 x2\n123 C\n789 XC\nabc');
+  assert.deepStrictEqual(r.bets[0], { number: '12', qty: 1, type: 'AB' });
+  assert.deepStrictEqual(r.bets[1], { number: '45', qty: 2, type: 'AB' });
+  assert.deepStrictEqual(r.bets[2], { number: '123', qty: 1, type: 'C' });
+  assert.deepStrictEqual(r.bets[3], { number: '789', qty: 1, type: 'XIU_CHU' });
+  assert.ok(r.errors.length > 0);
 });
 
-test('north prizes', () => {
-  const north = { DB: ['92737'], G1: ['56687'], G4: ['9669'], G6: ['648'], G7: ['87', '64'] };
-  const keys = (n) => X.checkTicket(n, north, 'mb').map((w) => w.key).sort().join(',');
-  assert.strictEqual(keys('92737'), 'PDB');
-  assert.strictEqual(X.checkTicket('92737', north, 'mb')[0].maybe, 1000000000);
-  assert.strictEqual(keys('11137'), 'KK');
-  assert.strictEqual(keys('56687'), 'G1,G7');
-  assert.strictEqual(keys('19669'), 'G4');
-  assert.strictEqual(keys('00648'), 'G6');
-  assert.strictEqual(keys('00064'), 'G7');
+test('AB bet matches 2-digit tail', () => {
+  const board = { DB: ['788406'], G1: ['56544'], G8: ['45'] };
+  const wins = X.checkBet({ number: '06', qty: 1, type: 'AB' }, board, 'mn');
+  assert.ok(wins.some((w) => w.key === 'DB'));
+  const wins2 = X.checkBet({ number: '45', qty: 1, type: 'AB' }, board, 'mn');
+  assert.ok(wins2.some((w) => w.key === 'G8'));
+  const wins3 = X.checkBet({ number: '99', qty: 1, type: 'AB' }, board, 'mn');
+  assert.strictEqual(wins3.length, 0);
 });
 
-test('ticket parsing', () => {
-  const r = X.parseTickets('123456\n654321 x3\n12345\nabc', 6);
-  assert.deepStrictEqual(r.tickets, [{ number: '123456', qty: 1 }, { number: '654321', qty: 3 }]);
-  assert.strictEqual(r.errors.length, 2);
+test('C bet matches 3-digit tail', () => {
+  const board = { DB: ['788406'], G1: ['56544'] };
+  const wins = X.checkBet({ number: '406', qty: 1, type: 'C' }, board, 'mn');
+  assert.ok(wins.some((w) => w.key === 'DB'));
+  const wins2 = X.checkBet({ number: '544', qty: 1, type: 'C' }, board, 'mn');
+  assert.ok(wins2.some((w) => w.key === 'G1'));
+});
+
+test('XIU_CHU bet matches 3-digit tail of DB only', () => {
+  const board = { DB: ['788406'], G1: ['56544'] };
+  const wins = X.checkBet({ number: '406', qty: 1, type: 'XIU_CHU' }, board, 'mn');
+  assert.strictEqual(wins.length, 1);
+  assert.strictEqual(wins[0].key, 'DB');
+  const wins2 = X.checkBet({ number: '544', qty: 1, type: 'XIU_CHU' }, board, 'mn');
+  assert.strictEqual(wins2.length, 0);
+});
+
+test('DAU bet matches 3-digit head of DB only', () => {
+  const board = { DB: ['788406'], G1: ['56544'] };
+  const wins = X.checkBet({ number: '788', qty: 1, type: 'DAU' }, board, 'mn');
+  assert.strictEqual(wins.length, 1);
+  assert.strictEqual(wins[0].key, 'DB');
+  const wins2 = X.checkBet({ number: '406', qty: 1, type: 'DAU' }, board, 'mn');
+  assert.strictEqual(wins2.length, 0);
+});
+
+test('checkBets aggregates across stations', () => {
+  const stations = [
+    { name: 'AG', board: { DB: ['788406'], G8: ['45'] } },
+    { name: 'BT', board: { DB: ['123406'], G8: ['99'] } },
+  ];
+  const bets = [{ number: '06', qty: 1, type: 'AB' }];
+  const results = X.checkBets(bets, stations, 'mn', true, 0);
+  assert.strictEqual(results[0].stationWins.length, 2);
+  assert.strictEqual(results[0].total, 140000);
+});
+
+test('getPrize has correct values for each region', () => {
+  assert.strictEqual(X.getPrize('mn', 'AB').hit, 70000);
+  assert.strictEqual(X.getPrize('mn', 'C').hit, 80000);
+  assert.strictEqual(X.getPrize('mn', 'XIU_CHU').hit, 600000);
+  assert.strictEqual(X.getPrize('mb', 'C').mult, 21.6);
+  assert.strictEqual(X.getPrize('mn', 'C').mult, 14.4);
 });

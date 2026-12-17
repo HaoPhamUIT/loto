@@ -1,40 +1,24 @@
 (function (root) {
   const REGIONS = {
-    mn: { name: 'Miền Nam', feed: 'mien-nam-xsmn', digits: 6, multi: true },
-    mt: { name: 'Miền Trung', feed: 'mien-trung-xsmt', digits: 6, multi: true },
-    mb: { name: 'Miền Bắc', feed: 'mien-bac-xsmb', digits: 5, multi: false },
+    mn: { name: 'Miền Nam', feed: 'mien-nam-xsmn', multi: true, nums: 18 },
+    mt: { name: 'Miền Trung', feed: 'mien-trung-xsmt', multi: true, nums: 18 },
+    mb: { name: 'Miền Bắc', feed: 'mien-bac-xsmb', multi: false, nums: 27 },
   };
 
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
 
-  const PRIZES = {
-    south: [
-      { key: 'DB', label: 'Đặc biệt', match: 6, amount: 2000000000, rule: 'Trùng cả 6 số giải đặc biệt' },
-      { key: 'PDB', label: 'Phụ đặc biệt', amount: 50000000, rule: 'Trùng 5 số cuối giải đặc biệt, sai số đầu' },
-      { key: 'KK', label: 'Khuyến khích', amount: 6000000, rule: 'Trùng số đầu giải đặc biệt, sai đúng 1 trong 5 số còn lại' },
-      { key: 'G1', label: 'Giải nhất', match: 5, amount: 30000000, rule: 'Trùng 5 số cuối' },
-      { key: 'G2', label: 'Giải nhì', match: 5, amount: 15000000, rule: 'Trùng 5 số cuối' },
-      { key: 'G3', label: 'Giải ba', match: 5, amount: 10000000, rule: 'Trùng 5 số cuối' },
-      { key: 'G4', label: 'Giải tư', match: 5, amount: 3000000, rule: 'Trùng 5 số cuối' },
-      { key: 'G5', label: 'Giải năm', match: 4, amount: 1000000, rule: 'Trùng 4 số cuối' },
-      { key: 'G6', label: 'Giải sáu', match: 4, amount: 400000, rule: 'Trùng 4 số cuối' },
-      { key: 'G7', label: 'Giải bảy', match: 3, amount: 200000, rule: 'Trùng 3 số cuối' },
-      { key: 'G8', label: 'Giải tám', match: 2, amount: 100000, rule: 'Trùng 2 số cuối' },
-    ],
-    north: [
-      { key: 'DB', label: 'Đặc biệt', match: 5, amount: 1000000000, rule: 'Trùng 5 số giải đặc biệt và ký hiệu vé trùng ký hiệu trúng đặc biệt' },
-      { key: 'PDB', label: 'Phụ đặc biệt', amount: 25000000, rule: 'Trùng 5 số giải đặc biệt, ký hiệu không trúng' },
-      { key: 'G1', label: 'Giải nhất', match: 5, amount: 10000000, rule: 'Trùng 5 số' },
-      { key: 'G2', label: 'Giải nhì', match: 5, amount: 5000000, rule: 'Trùng 5 số' },
-      { key: 'G3', label: 'Giải ba', match: 5, amount: 1000000, rule: 'Trùng 5 số' },
-      { key: 'G4', label: 'Giải tư', match: 4, amount: 400000, rule: 'Trùng 4 số cuối' },
-      { key: 'G5', label: 'Giải năm', match: 4, amount: 200000, rule: 'Trùng 4 số cuối' },
-      { key: 'G6', label: 'Giải sáu', match: 3, amount: 100000, rule: 'Trùng 3 số cuối' },
-      { key: 'G7', label: 'Giải bảy', match: 2, amount: 40000, rule: 'Trùng 2 số cuối' },
-      { key: 'KK', label: 'Khuyến khích', amount: 40000, rule: 'Trùng 2 số cuối giải đặc biệt' },
-    ],
-  };
+  const TYPES = ['AB', 'C', 'XIU_CHU', 'DAU'];
+
+  function getPrize(region, type) {
+    const prizes = {
+      AB: { name: '2 con', hit: 70000, mult: 0.7 },
+      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
+      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, mult: 600 },
+      DAU: { name: '3 con đầu', hit: 600000, mult: 600 },
+    };
+    return prizes[type];
+  }
 
   function decodeXml(s) {
     return s
@@ -112,62 +96,97 @@
     return days;
   }
 
-  function parseTickets(text, digits) {
-    const tickets = [];
+  function parseBets(text) {
+    const bets = [];
     const errors = [];
     for (const raw of text.split(/\n|,|;/)) {
       const line = raw.trim();
       if (!line) continue;
-      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?$/i);
+      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z]+)?$/i);
       if (!m) { errors.push(line + ': không đọc được'); continue; }
-      if (m[1].length !== digits) { errors.push(line + ': vé cần đúng ' + digits + ' chữ số'); continue; }
+      const number = m[1];
       const qty = m[2] ? Math.max(1, Math.min(999, +m[2])) : 1;
-      tickets.push({ number: m[1], qty });
+      let type = (m[3] || 'AB').toUpperCase();
+      if (type === 'XC') type = 'XIU_CHU';
+      if (type === 'C3') type = 'DAU';
+      if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
+      if (type === 'AB' && number.length !== 2) { errors.push(line + ': AB cần 2 chữ số'); continue; }
+      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
+      bets.push({ number, qty, type });
     }
-    return { tickets, errors };
+    return { bets, errors };
   }
 
-  function checkTicket(number, board, region) {
-    const north = region === 'mb';
-    const table = north ? PRIZES.north : PRIZES.south;
-    const byKey = Object.fromEntries(table.map((p) => [p.key, p]));
+  function getAllNumbers(board) {
+    const all = [];
+    for (const key of PRIZE_ORDER) {
+      for (const n of board[key] || []) {
+        all.push({ key, num: n });
+      }
+    }
+    return all;
+  }
+
+  function checkBet(bet, board, region) {
+    const prize = getPrize(region, bet.type);
     const wins = [];
-    const db = (board.DB || [])[0];
-    for (const p of table) {
-      if (!p.match) continue;
-      for (const n of board[p.key] || []) {
-        if (p.key === 'DB' && north) continue;
-        if (n.length >= p.match && number.slice(-p.match) === n.slice(-p.match)) {
-          wins.push({ key: p.key, label: p.label, amount: p.amount, hit: n });
+    const all = getAllNumbers(board);
+
+    if (bet.type === 'AB') {
+      const tail = bet.number;
+      for (const item of all) {
+        if (item.num.length >= 2 && item.num.slice(-2) === tail) {
+          wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }
-    }
-    if (db && db.length === number.length) {
-      if (north) {
-        if (number === db) {
-          wins.push({ key: 'PDB', label: 'Đặc biệt / phụ đặc biệt', amount: byKey.PDB.amount, maybe: byKey.DB.amount, hit: db });
-        }
-        if (number !== db && number.slice(-2) === db.slice(-2)) {
-          wins.push({ key: 'KK', label: byKey.KK.label, amount: byKey.KK.amount, hit: db });
-        }
-      } else if (number !== db) {
-        if (number.slice(1) === db.slice(1)) {
-          wins.push({ key: 'PDB', label: byKey.PDB.label, amount: byKey.PDB.amount, hit: db });
-        } else if (number[0] === db[0]) {
-          let diff = 0;
-          for (let i = 1; i < db.length; i++) if (number[i] !== db[i]) diff++;
-          if (diff === 1) wins.push({ key: 'KK', label: byKey.KK.label, amount: byKey.KK.amount, hit: db });
+    } else if (bet.type === 'C') {
+      const tail = bet.number;
+      for (const item of all) {
+        if (item.num.length >= 3 && item.num.slice(-3) === tail) {
+          wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }
+    } else if (bet.type === 'XIU_CHU') {
+      const db = (board.DB || [])[0];
+      if (db && db.length >= 3 && db.slice(-3) === bet.number) {
+        wins.push({ key: 'DB', hit: db, amount: prize.hit });
+      }
+    } else if (bet.type === 'DAU') {
+      const db = (board.DB || [])[0];
+      if (db && db.length >= 3 && db.slice(0, 3) === bet.number) {
+        wins.push({ key: 'DB', hit: db, amount: prize.hit });
+      }
     }
+
     return wins;
+  }
+
+  function checkBets(bets, stations, region, checkAll, stationIdx) {
+    const results = [];
+    const stationList = checkAll ? stations.map((_, i) => i) : [stationIdx];
+
+    for (const bet of bets) {
+      const betResult = { bet, stationWins: [], total: 0 };
+      for (const si of stationList) {
+        const st = stations[si];
+        if (!st) continue;
+        const wins = checkBet(bet, st.board, region);
+        if (wins.length > 0) {
+          betResult.stationWins.push({ station: st.name, wins });
+          betResult.total += wins.reduce((s, w) => s + w.amount, 0) * bet.qty;
+        }
+      }
+      results.push(betResult);
+    }
+
+    return results;
   }
 
   function formatVnd(n) {
     return n.toLocaleString('vi-VN') + ' đ';
   }
 
-  const api = { REGIONS, PRIZES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseTickets, checkTicket, formatVnd };
+  const api = { REGIONS, getPrize, TYPES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Xode = api;
 })(typeof window !== 'undefined' ? window : globalThis);
