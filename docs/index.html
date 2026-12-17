@@ -75,6 +75,7 @@
 (function(){
   const PIN='23455';
   const KEY='loto_access';
+  const KEY_TIME='loto_access_time';
   const TIMEOUT=10*60*1000;
   const screen=document.getElementById('pin-screen');
   const input=document.getElementById('pin-input');
@@ -82,7 +83,8 @@
   let timer=null;
   
   function lock(){
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY_TIME);
     screen.classList.remove('hidden');
     input.value='';
     error.textContent='';
@@ -91,19 +93,25 @@
   
   function resetTimer(){
     clearTimeout(timer);
+    localStorage.setItem(KEY_TIME,Date.now());
     timer=setTimeout(lock,TIMEOUT);
   }
   
-  if(sessionStorage.getItem(KEY)){
+  const lastTime=parseInt(localStorage.getItem(KEY_TIME)||'0');
+  if(localStorage.getItem(KEY) && (Date.now()-lastTime)<TIMEOUT){
     screen.classList.add('hidden');
     resetTimer();
+  }else{
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY_TIME);
   }
   
   input.focus();
   input.addEventListener('keydown',function(e){
     if(e.key==='Enter'){
       if(input.value===PIN){
-        sessionStorage.setItem(KEY,'1');
+        localStorage.setItem(KEY,'1');
+        localStorage.setItem(KEY_TIME,Date.now());
         screen.classList.add('hidden');
         resetTimer();
       }else{
