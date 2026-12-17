@@ -24,7 +24,9 @@
     $('refresh').classList.add('spin');
     if (!quiet) setStatus('Đang tải kết quả…');
     try {
-      const res = await fetch('api/feed/' + X.REGIONS[region].feed + '.rss', { cache: 'no-store' });
+      const proxy = 'https://corsproxy.io/?';
+      const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
+      const res = await fetch(proxy + encodeURIComponent(feedUrl), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const days = X.parseFeed(await res.text(), region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
