@@ -24,7 +24,7 @@
     $('refresh').classList.add('spin');
     if (!quiet) setStatus('Đang tải kết quả…');
     try {
-      const proxy = 'https://corsproxy.io/?';
+      const proxy = 'https://corsproxy.io/?key=f0816d11&url=';
       const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
       const res = await fetch(proxy + encodeURIComponent(feedUrl), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
