@@ -111,76 +111,70 @@
   }
 
   function renderPrizes() {
-    const table = state.region === 'mb' ? X.PRIZES.north : X.PRIZES.south;
-    $('prizes').innerHTML = '<tbody>' + table.map((p) => '<tr><td>' + esc(p.label) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
-  }
-
-  function renderHint() {
-    const digits = X.REGIONS[state.region].digits;
-    const sample = digits === 6 ? '123456' : '12345';
-    $('ticket-hint').innerHTML = 'Mỗi dòng một vé ' + digits + ' chữ số. Thêm <b>x2</b> nếu có nhiều tờ cùng số, ví dụ <code>' + sample + ' x2</code>.';
-    $('tickets').placeholder = sample + '\n' + sample.split('').reverse().join('') + ' x2';
+    const prizes = X.LO_PRIZES[state.region];
+    const rows = Object.entries(prizes).map(([k, p]) => ({
+      label: p.name,
+      rule: k === 'AB' ? 'Trúng 2 số cuối' : k === 'C' ? 'Trúng 3 số cuối' : k === 'XC' ? 'Trúng 3 số cuối giải ĐB' : 'Trúng 3 số đầu giải ĐB',
+      amount: p.hit,
+    }));
+    $('prizes').innerHTML = '<tbody>' + rows.map((p) => '<tr><td>' + esc(p.label) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
   }
 
   function renderAll() {
     renderSelectors();
-    renderHint();
     renderPrizes();
     runCheck(false);
     renderBoard();
   }
 
-  function highlightTail(number, wins) {
-    const len = wins.reduce((m, w) => Math.max(m, w.key === 'KK' || w.key === 'PDB' ? 0 : Math.min(number.length, w.hit.length)), 0);
-    if (!len) return esc(number);
-    return esc(number.slice(0, number.length - len)) + '<span class="tail">' + esc(number.slice(-len)) + '</span>';
-  }
-
   function runCheck(userAction) {
     const day = currentDay();
-    const text = $('tickets').value;
-    localStorage.setItem('xode.tickets.' + state.region, text);
+    const text = $('bets').value;
+    localStorage.setItem('xode.bets.' + state.region, text);
     state.hits = new Set();
     const out = $('result');
     if (!text.trim() || !day) { out.innerHTML = ''; return; }
-    const digits = X.REGIONS[state.region].digits;
-    const { tickets, errors } = X.parseTickets(text, digits);
+
+    const { bets, errors } = X.parseBets(text);
     const multi = X.REGIONS[state.region].multi;
-    const stationIdx = multi && !$('all-stations').checked ? [state.station] : day.stations.map((_, i) => i);
+    const checkAll = $('all-stations').checked;
+    const stationIdx = state.station;
+
+    const results = X.checkBets(bets, day.stations, state.region, checkAll, stationIdx);
+
     let total = 0;
-    let maybeTotal = 0;
     let html = '';
-    for (const t of tickets) {
-      let sum = 0;
-      const items = [];
-      for (const si of stationIdx) {
-        const st = day.stations[si];
-        if (!st) continue;
-        const wins = X.checkTicket(t.number, st.board, state.region);
-        for (const w of wins) {
-          sum += w.amount * t.qty;
-          if (w.maybe) maybeTotal += (w.maybe - w.amount) * t.qty;
-          const list = st.board[w.key === 'PDB' || w.key === 'KK' ? 'DB' : w.key] || [];
-          list.forEach((n, ni) => { if (n === w.hit) state.hits.add(si + ':' + (w.key === 'PDB' || w.key === 'KK' ? 'DB' : w.key) + ':' + ni); });
-          items.push({ station: st.name, w });
+
+    for (const r of results) {
+      total += r.total;
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + '</small>' +
+        (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + ' điểm</small>' : '') + '</span>' +
+        '<span class="ticket-sum' + (r.total ? '' : ' zero') + '">' + (r.total ? X.formatVnd(r.total) : 'Không trúng') + '</span></div>';
+
+      if (r.stationWins.length) {
+        html += '<ul>';
+        for (const sw of r.stationWins) {
+          for (const w of sw.wins) {
+            html += '<li><b>' + esc(w.key) + '</b> ' + X.formatVnd(w.amount) +
+              (r.bet.qty > 1 ? ' × ' + r.bet.qty : '') +
+              ' <span>(' + (multi ? esc(sw.station) + ', ' : '') + 'số ' + esc(w.hit) + ')</span></li>';
+
+            const list = day.stations.find((s) => s.name === sw.station);
+            if (list) {
+              const nums = list.board[w.key] || [];
+              const si = day.stations.indexOf(list);
+              nums.forEach((n, ni) => { if (n === w.hit) state.hits.add(si + ':' + w.key + ':' + ni); });
+            }
+          }
         }
-      }
-      total += sum;
-      const allWins = items.map((i) => i.w);
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + highlightTail(t.number, allWins) + (t.qty > 1 ? ' <small>× ' + t.qty + ' tờ</small>' : '') + '</span>' +
-        '<span class="ticket-sum' + (sum ? '' : ' zero') + '">' + (sum ? X.formatVnd(sum) : 'Không trúng') + '</span></div>';
-      if (items.length) {
-        html += '<ul>' + items.map((i) => '<li><b>' + esc(i.w.label) + '</b> ' + X.formatVnd(i.w.amount) + (t.qty > 1 ? ' × ' + t.qty : '') +
-          ' <span>(' + (multi ? esc(i.station) + ', ' : '') + 'số ' + esc(i.w.hit) + ')</span>' +
-          (i.w.maybe ? '<div class="note">Nếu ký hiệu vé trùng ký hiệu trúng đặc biệt: ' + X.formatVnd(i.w.maybe) + ' thay cho ' + X.formatVnd(i.w.amount) + '.</div>' : '') +
-          '</li>').join('') + '</ul>';
+        html += '</ul>';
       }
       html += '</div>';
     }
-    const where = multi ? ($('all-stations').checked ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[state.station] || {}).name) : 'Miền Bắc';
-    const head = tickets.length
-      ? '<div class="total' + (total ? '' : ' none') + '"><span>' + tickets.reduce((s, t) => s + t.qty, 0) + ' tờ · ' + esc(where) + '</span><strong>' + (total ? X.formatVnd(total) : 'Chưa trúng') + '</strong></div>' +
-        (maybeTotal ? '<div class="note">Có thể thêm ' + X.formatVnd(maybeTotal) + ' nếu ký hiệu vé trùng ký hiệu trúng đặc biệt.</div>' : '')
+
+    const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[stationIdx] || {}).name) : 'Miền Bắc';
+    const head = bets.length
+      ? '<div class="total' + (total ? '' : ' none') + '"><span>' + bets.reduce((s, b) => s + b.qty, 0) + ' điểm · ' + esc(where) + '</span><strong>' + (total ? X.formatVnd(total) : 'Chưa trúng') + '</strong></div>'
       : '';
     out.innerHTML = head + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
     if (userAction) renderBoard();
@@ -190,7 +184,7 @@
     state.region = region;
     state.station = 0;
     document.querySelectorAll('.regions button').forEach((b) => b.classList.toggle('on', b.dataset.region === region));
-    $('tickets').value = localStorage.getItem('xode.tickets.' + region) || '';
+    $('bets').value = localStorage.getItem('xode.bets.' + region) || '';
     localStorage.setItem('xode.region', region);
     const days = state.days[region];
     state.dayId = days ? days[0].id : null;
@@ -203,8 +197,8 @@
   $('station').addEventListener('change', (e) => { state.station = +e.target.value; runCheck(true); });
   $('all-stations').addEventListener('change', () => runCheck(true));
   $('check').addEventListener('click', () => runCheck(true));
-  $('clear').addEventListener('click', () => { $('tickets').value = ''; runCheck(true); $('tickets').focus(); });
-  $('tickets').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runCheck(true); });
+  $('clear').addEventListener('click', () => { $('bets').value = ''; runCheck(true); $('bets').focus(); });
+  $('bets').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runCheck(true); });
   $('refresh').addEventListener('click', () => load(state.region));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && inDrawWindow(state.region)) load(state.region, true); });
 
