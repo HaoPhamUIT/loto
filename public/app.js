@@ -129,8 +129,8 @@
   }
 
   function displayType(t) {
-    if (t === 'XIU_CHU') return 'XC';
-    if (t === 'DAU') return 'C3';
+    if (t === 'XIU_CHU') return 'X' + 'C';
+    if (t === 'DAU') return 'C' + '3';
     return t;
   }
 

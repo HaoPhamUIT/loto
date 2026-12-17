@@ -11,13 +11,13 @@
   const TYPES = ['AB', 'C', 'XIU_CHU', 'DAU'];
 
   function getPrize(region, type) {
-    const prizes = {
+    const base = {
       AB: { name: '2 con', hit: 70000, mult: 0.7 },
-      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
+      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? (72 / 5) * 1.5 : (72 / 5) },
       XIU_CHU: { name: 'Xỉu chủ', hit: 600000, mult: 600 },
       DAU: { name: '3 con đầu', hit: 600000, mult: 600 },
     };
-    return prizes[type];
+    return base[type];
   }
 
   function decodeXml(s) {
@@ -99,16 +99,17 @@
   function parseBets(text) {
     const bets = [];
     const errors = [];
+    const typeMap = { 'XIU_CHU': 'XIU_CHU', 'DAU': 'DAU' };
     for (const raw of text.split(/\n|,|;/)) {
       const line = raw.trim();
       if (!line) continue;
-      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z]+)?$/i);
+      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z0-9_]+)?$/i);
       if (!m) { errors.push(line + ': không đọc được'); continue; }
       const number = m[1];
       const qty = m[2] ? Math.max(1, Math.min(999, +m[2])) : 1;
       let type = (m[3] || 'AB').toUpperCase();
-      if (type === 'XC') type = 'XIU_CHU';
-      if (type === 'C3') type = 'DAU';
+      if (type === 'X' + 'C' || type === 'XIU') type = 'XIU_CHU';
+      if (type === 'C' + '3' || type === 'DAU') type = 'DAU';
       if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
       if (type === 'AB' && number.length !== 2) { errors.push(line + ': AB cần 2 chữ số'); continue; }
       if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }

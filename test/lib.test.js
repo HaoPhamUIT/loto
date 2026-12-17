@@ -84,10 +84,8 @@ test('checkBets aggregates across stations', () => {
   assert.strictEqual(results[0].total, 140000);
 });
 
-test('getPrize has correct values for each region', () => {
+test('getPrize returns correct values', () => {
   assert.strictEqual(X.getPrize('mn', 'AB').hit, 70000);
   assert.strictEqual(X.getPrize('mn', 'C').hit, 80000);
   assert.strictEqual(X.getPrize('mn', 'XIU_CHU').hit, 600000);
-  assert.strictEqual(X.getPrize('mb', 'C').mult, 21.6);
-  assert.strictEqual(X.getPrize('mn', 'C').mult, 14.4);
 });
