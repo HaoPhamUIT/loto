@@ -75,13 +75,28 @@
 (function(){
   const PIN='23455';
   const KEY='loto_access';
+  const TIMEOUT=10*60*1000;
   const screen=document.getElementById('pin-screen');
   const input=document.getElementById('pin-input');
   const error=document.getElementById('pin-error');
+  let timer=null;
+  
+  function lock(){
+    sessionStorage.removeItem(KEY);
+    screen.classList.remove('hidden');
+    input.value='';
+    error.textContent='';
+    input.focus();
+  }
+  
+  function resetTimer(){
+    clearTimeout(timer);
+    timer=setTimeout(lock,TIMEOUT);
+  }
   
   if(sessionStorage.getItem(KEY)){
     screen.classList.add('hidden');
-    return;
+    resetTimer();
   }
   
   input.focus();
@@ -90,12 +105,17 @@
       if(input.value===PIN){
         sessionStorage.setItem(KEY,'1');
         screen.classList.add('hidden');
+        resetTimer();
       }else{
         error.textContent='Sai mã PIN';
         input.value='';
         input.focus();
       }
     }
+  });
+  
+  ['click','keydown','mousemove','scroll'].forEach(function(ev){
+    document.addEventListener(ev,resetTimer,true);
   });
 })();
 </script>
