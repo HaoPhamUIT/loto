@@ -1,33 +1,24 @@
 (function (root) {
   const REGIONS = {
-    mn: { name: 'Miền Nam', feed: 'mien-nam-xsmn', multi: true, loCount: 18 },
-    mt: { name: 'Miền Trung', feed: 'mien-trung-xsmt', multi: true, loCount: 18 },
-    mb: { name: 'Miền Bắc', feed: 'mien-bac-xsmb', multi: false, loCount: 27 },
-  };
-
-  const LO_PRIZES = {
-    mn: {
-      AB: { name: 'Lô 2 con', hit: 70000, rate: 0.7 },
-      C: { name: 'Lô 3 con', hit: 80000, rate: 14.4 },
-      XC: { name: 'Xỉu chủ', hit: 600000, rate: 600 },
-      C3: { name: 'Lô 3 con (đầu)', hit: 600000, rate: 600 },
-    },
-    mt: {
-      AB: { name: 'Lô 2 con', hit: 70000, rate: 0.7 },
-      C: { name: 'Lô 3 con', hit: 80000, rate: 14.4 },
-      XC: { name: 'Xỉu chủ', hit: 600000, rate: 600 },
-      C3: { name: 'Lô 3 con (đầu)', hit: 600000, rate: 600 },
-    },
-    mb: {
-      AB: { name: 'Lô 2 con', hit: 70000, rate: 0.7 },
-      C: { name: 'Lô 3 con', hit: 80000, rate: 21.6 },
-      XC: { name: 'Xỉu chủ', hit: 600000, rate: 600 },
-      C3: { name: 'Lô 3 con (đầu)', hit: 600000, rate: 600 },
-    },
+    mn: { name: 'Miền Nam', feed: 'mien-nam-xsmn', multi: true, nums: 18 },
+    mt: { name: 'Miền Trung', feed: 'mien-trung-xsmt', multi: true, nums: 18 },
+    mb: { name: 'Miền Bắc', feed: 'mien-bac-xsmb', multi: false, nums: 27 },
   };
 
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
+
+  const TYPES = ['AB', 'C', 'XIU_CHU', 'DAU'];
+
+  function getPrize(region, type) {
+    const prizes = {
+      AB: { name: '2 con', hit: 70000, mult: 0.7 },
+      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
+      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, mult: 600 },
+      DAU: { name: '3 con đầu', hit: 600000, mult: 600 },
+    };
+    return prizes[type];
+  }
 
   function decodeXml(s) {
     return s
@@ -115,10 +106,12 @@
       if (!m) { errors.push(line + ': không đọc được'); continue; }
       const number = m[1];
       const qty = m[2] ? Math.max(1, Math.min(999, +m[2])) : 1;
-      const type = (m[3] || 'AB').toUpperCase();
-      if (!['AB', 'C', 'XC', 'C3'].includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
+      let type = (m[3] || 'AB').toUpperCase();
+      if (type === 'XC') type = 'XIU_CHU';
+      if (type === 'C3') type = 'DAU';
+      if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
       if (type === 'AB' && number.length !== 2) { errors.push(line + ': AB cần 2 chữ số'); continue; }
-      if ((type === 'C' || type === 'XC' || type === 'C3') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
+      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
       bets.push({ number, qty, type });
     }
     return { bets, errors };
@@ -135,7 +128,7 @@
   }
 
   function checkBet(bet, board, region) {
-    const prize = LO_PRIZES[region][bet.type];
+    const prize = getPrize(region, bet.type);
     const wins = [];
     const all = getAllNumbers(board);
 
@@ -153,12 +146,12 @@
           wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }
-    } else if (bet.type === 'XC') {
+    } else if (bet.type === 'XIU_CHU') {
       const db = (board.DB || [])[0];
       if (db && db.length >= 3 && db.slice(-3) === bet.number) {
         wins.push({ key: 'DB', hit: db, amount: prize.hit });
       }
-    } else if (bet.type === 'C3') {
+    } else if (bet.type === 'DAU') {
       const db = (board.DB || [])[0];
       if (db && db.length >= 3 && db.slice(0, 3) === bet.number) {
         wins.push({ key: 'DB', hit: db, amount: prize.hit });
@@ -193,7 +186,7 @@
     return n.toLocaleString('vi-VN') + ' đ';
   }
 
-  const api = { REGIONS, LO_PRIZES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
+  const api = { REGIONS, getPrize, TYPES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Xode = api;
 })(typeof window !== 'undefined' ? window : globalThis);

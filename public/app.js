@@ -111,12 +111,13 @@
   }
 
   function renderPrizes() {
-    const prizes = X.LO_PRIZES[state.region];
-    const rows = Object.entries(prizes).map(([k, p]) => ({
-      label: p.name,
-      rule: k === 'AB' ? 'Trúng 2 số cuối' : k === 'C' ? 'Trúng 3 số cuối' : k === 'XC' ? 'Trúng 3 số cuối giải ĐB' : 'Trúng 3 số đầu giải ĐB',
-      amount: p.hit,
-    }));
+    const types = ['AB', 'C', 'XIU_CHU', 'DAU'];
+    const labels = { AB: '2 con', C: '3 con', XIU_CHU: 'Xỉu chủ', DAU: '3 con đầu' };
+    const rules = { AB: 'Trúng 2 số cuối', C: 'Trúng 3 số cuối', XIU_CHU: 'Trúng 3 số cuối giải ĐB', DAU: 'Trúng 3 số đầu giải ĐB' };
+    const rows = types.map((t) => {
+      const p = X.getPrize(state.region, t);
+      return { label: labels[t], rule: rules[t], amount: p.hit };
+    });
     $('prizes').innerHTML = '<tbody>' + rows.map((p) => '<tr><td>' + esc(p.label) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
   }
 
@@ -125,6 +126,12 @@
     renderPrizes();
     runCheck(false);
     renderBoard();
+  }
+
+  function displayType(t) {
+    if (t === 'XIU_CHU') return 'XC';
+    if (t === 'DAU') return 'C3';
+    return t;
   }
 
   function runCheck(userAction) {
@@ -147,7 +154,7 @@
 
     for (const r of results) {
       total += r.total;
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + '</small>' +
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + displayType(r.bet.type) + '</small>' +
         (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + ' điểm</small>' : '') + '</span>' +
         '<span class="ticket-sum' + (r.total ? '' : ' zero') + '">' + (r.total ? X.formatVnd(r.total) : 'Không trúng') + '</span></div>';
 
