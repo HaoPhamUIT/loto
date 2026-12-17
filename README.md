@@ -1,9 +1,6 @@
-# xode
+# Loto
 
-Trang dò số ba miền tại https://loto.hitler.services.
-
-- `public/`: trang tĩnh (`index.html`, `app.js`, `lib.js`, `styles.css`).
-- Kết quả lấy từ RSS của xskt.com.vn qua `/api/feed/<feed>.rss`. nginx proxy và cache 30 giây, nên trình duyệt không vướng CORS.
+Trang dò số ba miền.
 
 **Cách nhập số:**
 ```
@@ -15,6 +12,7 @@ Trang dò số ba miền tại https://loto.hitler.services.
 
 ```bash
 npm test        # node --test
-npm run dev     # http://localhost:8088, proxy RSS bằng Node
-docker compose up -d   # nginx:alpine, cổng XODE_PORT (mặc định 8088)
+npm run dev     # http://localhost:8088
 ```
+
+**GitHub Pages:** https://haophamuit.github.io/xode/

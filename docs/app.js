@@ -1,5 +1,5 @@
 (function () {
-  const X = window.Xode;
+  const X = window.Loto;
   const $ = (id) => document.getElementById(id);
   const DRAW_WINDOWS = { mn: [16 * 60 + 10, 16 * 60 + 45], mt: [17 * 60 + 10, 17 * 60 + 45], mb: [18 * 60 + 10, 18 * 60 + 40] };
   const ROWS_SOUTH = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'DB'];

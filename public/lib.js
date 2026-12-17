@@ -189,5 +189,5 @@
 
   const api = { REGIONS, getPrize, TYPES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Xode = api;
+  else root.Loto = api;
 })(typeof window !== 'undefined' ? window : globalThis);
