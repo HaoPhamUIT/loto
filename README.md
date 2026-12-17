@@ -1,9 +1,5 @@
 # xode
 
-Trang dò số ba miền tại https://loto.hitler.services.
-
-- `public/`: trang tĩnh (`index.html`, `app.js`, `lib.js`, `styles.css`).
-- Kết quả lấy từ RSS của xskt.com.vn qua `/api/feed/<feed>.rss`. nginx proxy và cache 30 giây, nên trình duyệt không vướng CORS.
 
 **Cách nhập số:**
 ```
