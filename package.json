@@ -1,0 +1,8 @@
+{
+  "name": "xode",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.js",
+    "test": "node --test test/lib.test.js"
+  }
+}
