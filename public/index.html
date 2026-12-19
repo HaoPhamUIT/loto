@@ -56,8 +56,8 @@
 
   <section class="card">
     <h2>Nhập số</h2>
-    <p class="hint" id="bet-hint">Mỗi dòng một số. Định dạng: <code>số [x số-tờ] [loại]</code>. Loại: AB (2 con), C (3 con), XC (xỉu chủ), C3 (3 con đầu). Mặc định AB.</p>
-    <textarea id="bets" rows="5" inputmode="numeric" placeholder="12&#10;45 x2&#10;123 C&#10;789 XC"></textarea>
+    <p class="hint" id="bet-hint">Mỗi dòng một số. Định dạng: <code>số [x số-tờ] [loại]</code>. Loại: A (đầu), B (đuôi), C (lô), C3 (lô 3 con). Mặc định B.</p>
+    <textarea id="bets" rows="5" inputmode="numeric" placeholder="12&#10;45 x2&#10;123 C&#10;789 A"></textarea>
     <label class="check"><input type="checkbox" id="all-stations"> Dò với tất cả các đài trong ngày</label>
     <div class="actions"><button id="check" class="primary">Dò số</button><button id="clear" class="ghost">Xoá</button></div>
     <div id="result"></div>
@@ -71,7 +71,7 @@
   <details class="card">
     <summary><h2>Cơ cấu tính (đánh 1.000 đ)</h2></summary>
     <table class="prizes" id="prizes"></table>
-    <p class="hint">AB: trúng 70k. C: MN/MT trúng 80k, MB trúng 80k. XC/C3: trúng 600k.</p>
+    <p class="hint">A: trúng 600k. B: trúng 70k. C: trúng 80k. C3: trúng 600k.</p>
   </details>
 </main>
 

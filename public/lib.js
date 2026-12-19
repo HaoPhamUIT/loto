@@ -8,14 +8,14 @@
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
 
-  const TYPES = ['AB', 'C', 'XIU_CHU', 'DAU'];
+  const TYPES = ['A', 'B', 'C', 'C3'];
 
   function getPrize(region, type) {
     const base = {
-      AB: { name: '2 con', hit: 70000, mult: 0.7 },
-      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? (72 / 5) * 1.5 : (72 / 5) },
-      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, mult: 600 },
-      DAU: { name: '3 con đầu', hit: 600000, mult: 600 },
+      A: { name: 'Đầu', hit: 600000 },
+      B: { name: 'Đuôi', hit: 70000 },
+      C: { name: 'Lô', hit: 80000 },
+      C3: { name: 'Lô 3 con', hit: 600000 },
     };
     return base[type];
   }
@@ -99,20 +99,17 @@
   function parseBets(text) {
     const bets = [];
     const errors = [];
-    const typeMap = { 'XIU_CHU': 'XIU_CHU', 'DAU': 'DAU' };
     for (const raw of text.split(/\n|,|;/)) {
       const line = raw.trim();
       if (!line) continue;
-      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z0-9_]+)?$/i);
+      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z0-9]+)?$/i);
       if (!m) { errors.push(line + ': không đọc được'); continue; }
       const number = m[1];
       const qty = m[2] ? Math.max(1, Math.min(999, +m[2])) : 1;
-      let type = (m[3] || 'AB').toUpperCase();
-      if (type === 'X' + 'C' || type === 'XIU') type = 'XIU_CHU';
-      if (type === 'C' + '3' || type === 'DAU') type = 'DAU';
-      if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
-      if (type === 'AB' && number.length !== 2) { errors.push(line + ': AB cần 2 chữ số'); continue; }
-      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
+      let type = (m[3] || 'B').toUpperCase();
+      if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (A, B, C, C3)'); continue; }
+      if (type === 'B' && number.length !== 2) { errors.push(line + ': B cần 2 chữ số'); continue; }
+      if ((type === 'A' || type === 'C' || type === 'C3') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
       bets.push({ number, qty, type });
     }
     return { bets, errors };
@@ -133,7 +130,7 @@
     const wins = [];
     const all = getAllNumbers(board);
 
-    if (bet.type === 'AB') {
+    if (bet.type === 'B') {
       const tail = bet.number;
       for (const item of all) {
         if (item.num.length >= 2 && item.num.slice(-2) === tail) {
@@ -147,14 +144,14 @@
           wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }
-    } else if (bet.type === 'XIU_CHU') {
-      const db = (board.DB || [])[0];
-      if (db && db.length >= 3 && db.slice(-3) === bet.number) {
-        wins.push({ key: 'DB', hit: db, amount: prize.hit });
-      }
-    } else if (bet.type === 'DAU') {
+    } else if (bet.type === 'A') {
       const db = (board.DB || [])[0];
       if (db && db.length >= 3 && db.slice(0, 3) === bet.number) {
+        wins.push({ key: 'DB', hit: db, amount: prize.hit });
+      }
+    } else if (bet.type === 'C3') {
+      const db = (board.DB || [])[0];
+      if (db && db.length >= 3 && db.slice(-3) === bet.number) {
         wins.push({ key: 'DB', hit: db, amount: prize.hit });
       }
     }

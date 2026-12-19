@@ -113,9 +113,9 @@
   }
 
   function renderPrizes() {
-    const types = ['AB', 'C', 'XIU_CHU', 'DAU'];
-    const labels = { AB: '2 con', C: '3 con', XIU_CHU: 'Xỉu chủ', DAU: '3 con đầu' };
-    const rules = { AB: 'Trúng 2 số cuối', C: 'Trúng 3 số cuối', XIU_CHU: 'Trúng 3 số cuối giải ĐB', DAU: 'Trúng 3 số đầu giải ĐB' };
+    const types = ['A', 'B', 'C', 'C3'];
+    const labels = { A: 'Đầu', B: 'Đuôi', C: 'Lô', C3: 'Lô 3 con' };
+    const rules = { A: '3 số đầu giải ĐB', B: '2 số cuối', C: '3 số cuối', C3: '3 số cuối giải ĐB' };
     const rows = types.map((t) => {
       const p = X.getPrize(state.region, t);
       return { label: labels[t], rule: rules[t], amount: p.hit };
@@ -131,8 +131,6 @@
   }
 
   function displayType(t) {
-    if (t === 'XIU_CHU') return 'X' + 'C';
-    if (t === 'DAU') return 'C' + '3';
     return t;
   }
 
