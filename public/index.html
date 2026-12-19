@@ -10,19 +10,27 @@
 <style>
 #pin-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:#0f5132;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999}
 #pin-screen.hidden{display:none}
-#pin-box{text-align:center}
-#pin-box h2{color:#fff;margin-bottom:20px}
-#pin-input{font-size:24px;padding:15px 20px;border-radius:8px;border:2px solid #198754;outline:none;text-align:center;letter-spacing:8px;width:150px}
+#pin-box{text-align:center;padding:20px}
+#pin-box h2{color:#fff;margin-bottom:20px;font-size:1.5rem}
+#pin-input{font-size:24px;padding:15px 20px;border-radius:8px;border:2px solid #198754;outline:none;text-align:center;letter-spacing:8px;width:150px;margin-bottom:15px}
 #pin-input:focus{border-color:#28a745}
-#pin-error{color:#ffc107;margin-top:10px;min-height:24px}
+#pin-error{color:#ffc107;margin-bottom:15px;min-height:24px}
+#pin-btn{background:#198754;color:#fff;border:none;padding:12px 40px;font-size:18px;border-radius:8px;cursor:pointer}
+#pin-btn:active{background:#157347}
+@media (max-width:480px){
+  #pin-box{padding:15px}
+  #pin-box h2{font-size:1.2rem}
+  #pin-input{font-size:20px;padding:12px 15px;width:130px}
+}
 </style>
 </head>
 <body>
 <div id="pin-screen">
   <div id="pin-box">
     <h2>Nhập mã PIN</h2>
-    <input type="password" id="pin-input" maxlength="6" placeholder="······" autocomplete="off">
+    <input type="tel" id="pin-input" maxlength="5" placeholder="·····" autocomplete="off" pattern="[0-9]*">
     <p id="pin-error"></p>
+    <button id="pin-btn">Vào</button>
   </div>
 </div>
 
@@ -80,6 +88,7 @@
   const screen=document.getElementById('pin-screen');
   const input=document.getElementById('pin-input');
   const error=document.getElementById('pin-error');
+  const btn=document.getElementById('pin-btn');
   let timer=null;
   
   function lock(){
@@ -97,6 +106,19 @@
     timer=setTimeout(lock,TIMEOUT);
   }
   
+  function checkPin(){
+    if(input.value===PIN){
+      localStorage.setItem(KEY,'1');
+      localStorage.setItem(KEY_TIME,Date.now());
+      screen.classList.add('hidden');
+      resetTimer();
+    }else{
+      error.textContent='Sai mã PIN';
+      input.value='';
+      input.focus();
+    }
+  }
+  
   const lastTime=parseInt(localStorage.getItem(KEY_TIME)||'0');
   if(localStorage.getItem(KEY) && (Date.now()-lastTime)<TIMEOUT){
     screen.classList.add('hidden');
@@ -108,19 +130,9 @@
   
   input.focus();
   input.addEventListener('keydown',function(e){
-    if(e.key==='Enter'){
-      if(input.value===PIN){
-        localStorage.setItem(KEY,'1');
-        localStorage.setItem(KEY_TIME,Date.now());
-        screen.classList.add('hidden');
-        resetTimer();
-      }else{
-        error.textContent='Sai mã PIN';
-        input.value='';
-        input.focus();
-      }
-    }
+    if(e.key==='Enter') checkPin();
   });
+  btn.addEventListener('click',checkPin);
   
   ['click','keydown','mousemove','scroll'].forEach(function(ev){
     document.addEventListener(ev,resetTimer,true);
