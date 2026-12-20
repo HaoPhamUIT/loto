@@ -146,13 +146,14 @@
 
     const typeOnly = tok.match(/^(A|B|C|XC|C3)$/i);
     if (typeOnly) {
+      let type = typeOnly[1].toUpperCase();
+      if (type === 'XC') type = 'XIU_CHU';
+      if (type === 'C3') type = 'DAU';
+
       const next = tokens[idx + 1];
       if (next && next.match(/^\d+$/)) {
         const qty = Math.max(1, Math.min(999, +next));
         if (lastNumber) {
-          let type = typeOnly[1].toUpperCase();
-          if (type === 'XC') type = 'XIU_CHU';
-          if (type === 'C3') type = 'DAU';
           const numLen = lastNumber.length;
           if ((type === 'A' || type === 'B') && numLen !== 2) {
             return { error: tok + ': A/B cần 2 chữ số' };
@@ -164,7 +165,18 @@
         }
         return { error: tok + ': thiếu số trước loại' };
       }
-      return { error: tok + ': thiếu điểm' };
+
+      if (lastNumber) {
+        const numLen = lastNumber.length;
+        if ((type === 'A' || type === 'B') && numLen !== 2) {
+          return { error: tok + ': A/B cần 2 chữ số' };
+        }
+        if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
+          return { error: tok + ': cần 3 chữ số' };
+        }
+        return { bets: [{ number: lastNumber, qty: 1, type, region }], nextIdx: idx };
+      }
+      return { error: tok + ': thiếu số trước loại' };
     }
 
     const mC3 = tok.match(/^(\d{2,3})C3$/i);
