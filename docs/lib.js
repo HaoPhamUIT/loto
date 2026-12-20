@@ -100,32 +100,34 @@
   function parseBets(text) {
     const bets = [];
     const errors = [];
-    const regionPattern = /^(MN|MT|MB)\s*/i;
 
     const normalize = text
       .replace(/\.\.|—|–/g, ' ')
       .replace(/_/g, ' ')
-      .replace(/(\d)\s*\.\s*(\d)/g, '$1 $2')
-      .replace(/,+/g, ' ')
+      .replace(/,/g, ' ')
+      .replace(/\s*\.\s*/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
     const tokens = normalize.split(/\s+/);
     let currentRegion = null;
+    let lastNumber = null;
 
     for (let i = 0; i < tokens.length; i++) {
       let tok = tokens[i];
 
-      const rm = tok.match(regionPattern);
+      const rm = tok.match(/^(MN|MT|MB)$/i);
       if (rm) {
         currentRegion = rm[1].toUpperCase();
-        tok = tok.slice(rm[0].length);
-        if (!tok) continue;
+        continue;
       }
 
-      const parsed = parseToken(tok, tokens, i, currentRegion);
-      if (parsed.bet) {
-        bets.push(parsed.bet);
+      const parsed = parseToken(tok, tokens, i, currentRegion, lastNumber);
+      if (parsed.bets) {
+        for (const b of parsed.bets) {
+          bets.push(b);
+          lastNumber = b.number;
+        }
         i = parsed.nextIdx;
       } else if (parsed.error) {
         errors.push(parsed.error);
@@ -135,43 +137,91 @@
     return { bets, errors };
   }
 
-  function parseToken(tok, tokens, idx, region) {
-    const typeMap = { A: 'A', B: 'B', C: 'C', XC: 'XIU_CHU', C3: 'DAU' };
-    const TYPE_PATTERN = /^(A|B|C|XC|C3)$/i;
+  function parseToken(tok, tokens, idx, region, lastNumber) {
+    tok = tok.trim();
+    if (!tok) return { error: null };
 
-    const m = tok.match(/^(\d+)([AaBbCcXx]{1,3})?(\d+)?$/);
-    if (m) {
-      const num = m[1];
-      let typeRaw = m[2] ? m[2].toUpperCase() : null;
-      const qtyStr = m[3];
+    const regionMatch = tok.match(/^(MN|MT|MB)$/i);
+    if (regionMatch) return { error: null };
 
-      if (typeRaw === 'A') {
-        typeRaw = 'A';
-      } else if (typeRaw === 'B') {
-        typeRaw = 'B';
-      } else if (typeRaw === 'C') {
-        typeRaw = 'C';
-      } else if (typeRaw === 'XC') {
-        typeRaw = 'XIU_CHU';
-      } else if (typeRaw === 'C3') {
-        typeRaw = 'DAU';
+    const typeOnly = tok.match(/^(A|B|C|XC|C3)$/i);
+    if (typeOnly) {
+      const next = tokens[idx + 1];
+      if (next && next.match(/^\d+$/)) {
+        const qty = Math.max(1, Math.min(999, +next));
+        if (lastNumber) {
+          let type = typeOnly[1].toUpperCase();
+          if (type === 'XC') type = 'XIU_CHU';
+          if (type === 'C3') type = 'DAU';
+          const numLen = lastNumber.length;
+          if ((type === 'A' || type === 'B') && numLen !== 2) {
+            return { error: tok + ': A/B cần 2 chữ số' };
+          }
+          if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
+            return { error: tok + ': cần 3 chữ số' };
+          }
+          return { bets: [{ number: lastNumber, qty, type, region }], nextIdx: idx + 1 };
+        }
+        return { error: tok + ': thiếu số trước loại' };
+      }
+      return { error: tok + ': thiếu điểm' };
+    }
+
+    const mC3 = tok.match(/^(\d{2,3})C3$/i);
+    if (mC3) {
+      const num = mC3[1];
+      if (num.length === 2) {
+        return { bets: [{ number: num, qty: 1, type: 'B', region }], nextIdx: idx };
+      }
+      return { bets: [{ number: num, qty: 1, type: 'DAU', region }], nextIdx: idx };
+    }
+
+    const mXC = tok.match(/^(\d{3})XC$/i);
+    if (mXC) {
+      return { bets: [{ number: mXC[1], qty: 1, type: 'XIU_CHU', region }], nextIdx: idx };
+    }
+
+    const mNumTypeQty = tok.match(/^(\d{2,3})([AaBbCc])(\d+)$/);
+    if (mNumTypeQty) {
+      const num = mNumTypeQty[1];
+      let typeRaw = mNumTypeQty[2].toUpperCase();
+      const qty = Math.max(1, Math.min(999, +mNumTypeQty[3]));
+
+      if (typeRaw === 'C' && num.length === 2) {
+        return { bets: [{ number: num, qty: 1, type: 'B', region }, { number: lastNumber || '000', qty, type: 'C', region }], nextIdx: idx };
       }
 
-      const qty = qtyStr ? Math.max(1, Math.min(999, +qtyStr)) : 1;
+      let type = typeRaw;
+      if (type === 'A') type = 'A';
+      else if (type === 'B') type = 'B';
+      else if (type === 'C') type = 'C';
 
-      let type = typeRaw || 'B';
-      if (!TYPES.includes(type)) type = 'B';
+      if (num.length === 3 && type === 'B') type = 'C';
 
-      const numLen = num.length;
-      if ((type === 'A' || type === 'B') && numLen !== 2) {
-        if (numLen === 3) type = 'C';
-        else return { error: tok + ': A/B cần 2 chữ số' };
+      return { bets: [{ number: num, qty, type, region }], nextIdx: idx };
+    }
+
+    const mCQty = tok.match(/^C(\d+)$/i);
+    if (mCQty) {
+      const qty = Math.max(1, Math.min(999, +mCQty[1]));
+      if (lastNumber) {
+        if (lastNumber.length === 3) {
+          return { bets: [{ number: lastNumber, qty, type: 'C', region }], nextIdx: idx };
+        }
+        return { bets: [{ number: lastNumber, qty, type: 'C', region }], nextIdx: idx };
       }
-      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
-        return { error: tok + ': ' + type + ' cần 3 chữ số' };
-      }
+      return { error: tok + ': thiếu số trước loại C' };
+    }
 
-      return { bet: { number: num, qty, type, region }, nextIdx: idx };
+    const mTypeQty = tok.match(/^(A|B|XC)(\d+)$/i);
+    if (mTypeQty) {
+      const qty = Math.max(1, Math.min(999, +mTypeQty[2]));
+      let type = mTypeQty[1].toUpperCase();
+      if (type === 'XC') type = 'XIU_CHU';
+      if (lastNumber) {
+        return { bets: [{ number: lastNumber, qty, type, region }], nextIdx: idx };
+      }
+      return { error: tok + ': thiếu số trước loại' };
     }
 
     const simple = tok.match(/^(\d{2,3})$/);
@@ -179,42 +229,7 @@
       const num = simple[1];
       let type = 'B';
       if (num.length === 3) type = 'C';
-
-      const next = tokens[idx + 1];
-      if (next && next.match(TYPE_PATTERN)) {
-        let t = next.toUpperCase();
-        if (t === 'A') t = 'A';
-        else if (t === 'B') t = 'B';
-        else if (t === 'C') t = 'C';
-        else if (t === 'XC') t = 'XIU_CHU';
-        else if (t === 'C3') t = 'DAU';
-        if (TYPES.includes(t)) {
-          type = t;
-          if ((type === 'A' || type === 'B') && num.length !== 2) {
-            return { error: num + ' ' + next + ': cần 2 chữ số' };
-          }
-          if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && num.length !== 3) {
-            return { error: num + ' ' + next + ': cần 3 chữ số' };
-          }
-          return { bet: { number: num, qty: 1, type, region }, nextIdx: idx + 1 };
-        }
-      }
-
-      const qtyMatch = next && next.match(/^(\d+)$/);
-      if (qtyMatch) {
-        const qty = Math.max(1, Math.min(999, +qtyMatch));
-        return { bet: { number: num, qty, type, region }, nextIdx: idx + 1 };
-      }
-
-      return { bet: { number: num, qty: 1, type, region }, nextIdx: idx };
-    }
-
-    if (tok.match(TYPE_PATTERN)) {
-      return { error: null };
-    }
-
-    if (tok.match(/^\d+$/)) {
-      return { error: tok + ': số không hợp lệ' };
+      return { bets: [{ number: num, qty: 1, type, region }], nextIdx: idx };
     }
 
     return { error: tok + ': không đọc được' };

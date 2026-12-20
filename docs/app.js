@@ -156,12 +156,26 @@
     const results = X.checkBets(bets, day.stations, state.region, checkAll, stationIdx);
 
     let totalWin = 0;
-    let totalBet = 0;
-    let html = '';
+    let totalCost = 0;
+    let totalPoints = 0;
+    const typeStats = {};
 
     for (const r of results) {
       totalWin += r.total;
-      totalBet += r.bet.qty;
+      totalCost += r.cost;
+      totalPoints += r.bet.qty;
+      
+      const t = r.bet.type;
+      if (!typeStats[t]) typeStats[t] = { count: 0, points: 0, cost: 0, win: 0 };
+      typeStats[t].count++;
+      typeStats[t].points += r.bet.qty;
+      typeStats[t].cost += r.cost;
+      typeStats[t].win += r.win;
+    }
+
+    let html = '';
+
+    for (const r of results) {
       html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + displayTypeName(r.bet.type) + '</small>' +
         (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + '</small>' : '') + '</span>' +
         '<span class="ticket-sum' + (r.total > 0 ? ' win' : r.total < 0 ? ' lose' : ' zero') + '">' + (r.total > 0 ? '+' + X.formatVnd(r.total) : r.total < 0 ? '−' + X.formatVnd(Math.abs(r.total)) : '0 đ') + '</span></div>';
@@ -189,10 +203,22 @@
 
     const net = totalWin;
     const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[stationIdx] || {}).name) : 'Miền Bắc';
-    const head = bets.length
-      ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '"><span>' + totalBet + ' điểm · ' + esc(where) + '</span><strong>' + (net > 0 ? '+' + X.formatVnd(net) : net < 0 ? '−' + X.formatVnd(Math.abs(net)) : X.formatVnd(0)) + '</strong></div>'
-      : '';
-    out.innerHTML = head + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
+
+    let summaryHtml = '';
+    if (bets.length) {
+      const breakdown = Object.entries(typeStats).map(([t, s]) => {
+        const typeName = displayTypeName(t).split(' ')[0];
+        return typeName + ': ' + s.points + ' điểm (' + X.formatVnd(s.cost) + ')';
+      }).join(' · ');
+
+      summaryHtml = '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
+        '<div class="total-main"><span>' + totalPoints + ' điểm · ' + esc(where) + '</span><strong>' + (net > 0 ? '+' + X.formatVnd(net) : net < 0 ? '−' + X.formatVnd(Math.abs(net)) : X.formatVnd(0)) + '</strong></div>' +
+        '<div class="total-detail">Tổng cược: ' + X.formatVnd(totalCost) + ' · Trúng: ' + X.formatVnd(totalWin + totalCost) + '</div>' +
+        '<div class="total-breakdown">' + esc(breakdown) + '</div>' +
+        '</div>';
+    }
+
+    out.innerHTML = summaryHtml + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
     if (userAction) renderBoard();
   }
 
