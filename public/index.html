@@ -31,8 +31,8 @@
 
   <section class="card">
     <h2>Nhập số</h2>
-    <p class="hint" id="bet-hint">Mỗi dòng một số. Định dạng: <code>số [x số-tờ] [loại]</code>. Loại: AB (2 con), C (3 con), XC (xỉu chủ), C3 (3 con đầu). Mặc định AB.</p>
-    <textarea id="bets" rows="5" inputmode="numeric" placeholder="12&#10;45 x2&#10;123 C&#10;789 XC"></textarea>
+    <p class="hint" id="bet-hint">Nhập số loại điểm (VD: <code>48A10</code> = đầu 48, 10 điểm; <code>84B5</code> = đuôi 84, 5 điểm; <code>123C</code> = lô 123). Loại: A (đầu 600k), B (đuôi 70k), C (lô 80k), XC (xỉu chủ 600k), C3 (lô 3 con 600k). Mặc định B (đuôi).</p>
+    <textarea id="bets" rows="5" inputmode="numeric" placeholder="48A10&#10;84B5&#10;123C&#10;456 XC"></textarea>
     <label class="check"><input type="checkbox" id="all-stations"> Dò với tất cả các đài trong ngày</label>
     <div class="actions"><button id="check" class="primary">Dò số</button><button id="clear" class="ghost">Xoá</button></div>
     <div id="result"></div>
@@ -46,7 +46,7 @@
   <details class="card">
     <summary><h2>Cơ cấu tính (đánh 1.000 đ)</h2></summary>
     <table class="prizes" id="prizes"></table>
-    <p class="hint">AB: trúng 70k (tổng × 0.7). C: MN/MT trúng 80k (tổng × 14.4), MB trúng 80k (tổng × 21.6). XC/C3: trúng 600k.</p>
+    <p class="hint">A: 2 số đầu giải ĐB trúng 600k. B: 2 số cuối bất kỳ trúng 70k. C: 3 số cuối bất kỳ trúng 80k. XC: 3 số cuối ĐB trúng 600k. C3: 3 số đầu ĐB trúng 600k.</p>
   </details>
 </main>
 

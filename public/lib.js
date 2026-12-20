@@ -8,14 +8,15 @@
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
 
-  const TYPES = ['AB', 'C', 'XIU_CHU', 'DAU'];
+  const TYPES = ['A', 'B', 'C', 'XIU_CHU', 'DAU'];
 
   function getPrize(region, type) {
     const prizes = {
-      AB: { name: '2 con', hit: 70000, mult: 0.7 },
-      C: { name: '3 con', hit: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
-      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, mult: 600 },
-      DAU: { name: '3 con đầu', hit: 600000, mult: 600 },
+      A: { name: 'Đầu', hit: 600000, cost: 600000 },
+      B: { name: 'Đuôi', hit: 70000, cost: 70000 },
+      C: { name: 'Lô', hit: 80000, cost: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
+      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, cost: 600000 },
+      DAU: { name: 'Lô 3 con', hit: 600000, cost: 600000 },
     };
     return prizes[type];
   }
@@ -99,22 +100,124 @@
   function parseBets(text) {
     const bets = [];
     const errors = [];
-    for (const raw of text.split(/\n|,|;/)) {
-      const line = raw.trim();
-      if (!line) continue;
-      const m = line.replace(/\s+/g, ' ').match(/^(\d+)(?:\s*[x×*]\s*(\d+))?\s*([a-zA-Z]+)?$/i);
-      if (!m) { errors.push(line + ': không đọc được'); continue; }
-      const number = m[1];
-      const qty = m[2] ? Math.max(1, Math.min(999, +m[2])) : 1;
-      let type = (m[3] || 'AB').toUpperCase();
-      if (type === 'XC') type = 'XIU_CHU';
-      if (type === 'C3') type = 'DAU';
-      if (!TYPES.includes(type)) { errors.push(line + ': loại không hợp lệ (AB, C, XC, C3)'); continue; }
-      if (type === 'AB' && number.length !== 2) { errors.push(line + ': AB cần 2 chữ số'); continue; }
-      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && number.length !== 3) { errors.push(line + ': ' + type + ' cần 3 chữ số'); continue; }
-      bets.push({ number, qty, type });
+    const regionPattern = /^(MN|MT|MB)\s*/i;
+
+    const normalize = text
+      .replace(/\.\.|—|–/g, ' ')
+      .replace(/_/g, ' ')
+      .replace(/(\d)\s*\.\s*(\d)/g, '$1 $2')
+      .replace(/,+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const tokens = normalize.split(/\s+/);
+    let currentRegion = null;
+
+    for (let i = 0; i < tokens.length; i++) {
+      let tok = tokens[i];
+
+      const rm = tok.match(regionPattern);
+      if (rm) {
+        currentRegion = rm[1].toUpperCase();
+        tok = tok.slice(rm[0].length);
+        if (!tok) continue;
+      }
+
+      const parsed = parseToken(tok, tokens, i, currentRegion);
+      if (parsed.bet) {
+        bets.push(parsed.bet);
+        i = parsed.nextIdx;
+      } else if (parsed.error) {
+        errors.push(parsed.error);
+      }
     }
+
     return { bets, errors };
+  }
+
+  function parseToken(tok, tokens, idx, region) {
+    const typeMap = { A: 'A', B: 'B', C: 'C', XC: 'XIU_CHU', C3: 'DAU' };
+    const TYPE_PATTERN = /^(A|B|C|XC|C3)$/i;
+
+    const m = tok.match(/^(\d+)([AaBbCcXx]{1,3})?(\d+)?$/);
+    if (m) {
+      const num = m[1];
+      let typeRaw = m[2] ? m[2].toUpperCase() : null;
+      const qtyStr = m[3];
+
+      if (typeRaw === 'A') {
+        typeRaw = 'A';
+      } else if (typeRaw === 'B') {
+        typeRaw = 'B';
+      } else if (typeRaw === 'C') {
+        typeRaw = 'C';
+      } else if (typeRaw === 'XC') {
+        typeRaw = 'XIU_CHU';
+      } else if (typeRaw === 'C3') {
+        typeRaw = 'DAU';
+      }
+
+      const qty = qtyStr ? Math.max(1, Math.min(999, +qtyStr)) : 1;
+
+      let type = typeRaw || 'B';
+      if (!TYPES.includes(type)) type = 'B';
+
+      const numLen = num.length;
+      if ((type === 'A' || type === 'B') && numLen !== 2) {
+        if (numLen === 3) type = 'C';
+        else return { error: tok + ': A/B cần 2 chữ số' };
+      }
+      if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
+        return { error: tok + ': ' + type + ' cần 3 chữ số' };
+      }
+
+      return { bet: { number: num, qty, type, region }, nextIdx: idx };
+    }
+
+    const simple = tok.match(/^(\d{2,3})$/);
+    if (simple) {
+      const num = simple[1];
+      let type = 'B';
+      if (num.length === 3) type = 'C';
+
+      const next = tokens[idx + 1];
+      if (next && next.match(TYPE_PATTERN)) {
+        let t = next.toUpperCase();
+        if (t === 'A') t = 'A';
+        else if (t === 'B') t = 'B';
+        else if (t === 'C') t = 'C';
+        else if (t === 'XC') t = 'XIU_CHU';
+        else if (t === 'C3') t = 'DAU';
+        if (TYPES.includes(t)) {
+          type = t;
+          if ((type === 'A' || type === 'B') && num.length !== 2) {
+            return { error: num + ' ' + next + ': cần 2 chữ số' };
+          }
+          if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && num.length !== 3) {
+            return { error: num + ' ' + next + ': cần 3 chữ số' };
+          }
+          return { bet: { number: num, qty: 1, type, region }, nextIdx: idx + 1 };
+        }
+      }
+
+      const qtyMatch = next && next.match(/^(\d+)$/);
+      if (qtyMatch) {
+        const qty = Math.max(1, Math.min(999, +qtyMatch));
+        return { bet: { number: num, qty, type, region }, nextIdx: idx + 1 };
+      }
+
+      return { bet: { number: num, qty: 1, type, region }, nextIdx: idx };
+    }
+
+    if (tok.match(TYPE_PATTERN)) {
+      return { error: null };
+    }
+
+    if (tok.match(/^\d+$/)) {
+      return { error: tok + ': số không hợp lệ' };
+    }
+
+    return { error: tok + ': không đọc được' };
   }
 
   function getAllNumbers(board) {
@@ -132,12 +235,18 @@
     const wins = [];
     const all = getAllNumbers(board);
 
-    if (bet.type === 'AB') {
+    if (bet.type === 'B') {
       const tail = bet.number;
       for (const item of all) {
         if (item.num.length >= 2 && item.num.slice(-2) === tail) {
           wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
+      }
+    } else if (bet.type === 'A') {
+      const head = bet.number;
+      const db = (board.DB || [])[0];
+      if (db && db.length >= 2 && db.slice(0, 2) === head) {
+        wins.push({ key: 'DB', hit: db, amount: prize.hit });
       }
     } else if (bet.type === 'C') {
       const tail = bet.number;
@@ -166,14 +275,19 @@
     const stationList = checkAll ? stations.map((_, i) => i) : [stationIdx];
 
     for (const bet of bets) {
-      const betResult = { bet, stationWins: [], total: 0 };
+      const prize = getPrize(region, bet.type);
+      const betCost = prize.cost * bet.qty;
+      const betResult = { bet, stationWins: [], win: 0, cost: betCost, total: -betCost };
+
       for (const si of stationList) {
         const st = stations[si];
         if (!st) continue;
         const wins = checkBet(bet, st.board, region);
         if (wins.length > 0) {
           betResult.stationWins.push({ station: st.name, wins });
-          betResult.total += wins.reduce((s, w) => s + w.amount, 0) * bet.qty;
+          const winAmount = wins.reduce((s, w) => s + w.amount, 0) * bet.qty;
+          betResult.win += winAmount;
+          betResult.total += winAmount;
         }
       }
       results.push(betResult);

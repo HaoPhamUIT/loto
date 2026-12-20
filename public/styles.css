@@ -121,12 +121,28 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 5px; }
 }
 .total strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 .total.none { background: var(--bg); color: var(--muted); }
+.total.win { background: #dcfce7; color: #166534; }
+.total.win strong { color: #15803d; }
+.total.lose { background: #fee2e2; color: #991b1b; }
+.total.lose strong { color: #dc2626; }
+@media (prefers-color-scheme: dark) {
+  .total.win { background: #14532d; color: #bbf7d0; }
+  .total.win strong { color: #4ade80; }
+  .total.lose { background: #450a0a; color: #fecaca; }
+  .total.lose strong { color: #f87171; }
+}
 .ticket { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .ticket-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .ticket-no { font: 700 18px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 1px; }
 .ticket-no .tail { background: var(--hit); border-radius: 4px; }
 .ticket-sum { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--win); }
 .ticket-sum.zero { color: var(--muted); font-weight: 500; }
+.ticket-sum.win { color: #15803d; }
+.ticket-sum.lose { color: #dc2626; }
+@media (prefers-color-scheme: dark) {
+  .ticket-sum.win { color: #4ade80; }
+  .ticket-sum.lose { color: #f87171; }
+}
 .ticket ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
 .ticket li span { color: var(--muted); }
 .note { font-size: 13px; color: var(--gold); }

@@ -111,14 +111,13 @@
   }
 
   function renderPrizes() {
-    const types = ['AB', 'C', 'XIU_CHU', 'DAU'];
-    const labels = { AB: '2 con', C: '3 con', XIU_CHU: 'Xỉu chủ', DAU: '3 con đầu' };
-    const rules = { AB: 'Trúng 2 số cuối', C: 'Trúng 3 số cuối', XIU_CHU: 'Trúng 3 số cuối giải ĐB', DAU: 'Trúng 3 số đầu giải ĐB' };
+    const types = ['A', 'B', 'C', 'XIU_CHU', 'DAU'];
+    const labels = { A: 'Đầu (2 số đầu ĐB)', B: 'Đuôi (2 số cuối)', C: 'Lô (3 số cuối)', XIU_CHU: 'Xỉu chủ (3 số cuối ĐB)', DAU: 'Lô 3 con (3 số đầu ĐB)' };
     const rows = types.map((t) => {
       const p = X.getPrize(state.region, t);
-      return { label: labels[t], rule: rules[t], amount: p.hit };
+      return { label: labels[t], amount: p.hit };
     });
-    $('prizes').innerHTML = '<tbody>' + rows.map((p) => '<tr><td>' + esc(p.label) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
+    $('prizes').innerHTML = '<tbody>' + rows.map((p) => '<tr><td>' + esc(p.label) + '</td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
   }
 
   function renderAll() {
@@ -128,9 +127,12 @@
     renderBoard();
   }
 
-  function displayType(t) {
-    if (t === 'XIU_CHU') return 'XC';
-    if (t === 'DAU') return 'C3';
+  function displayTypeName(t) {
+    if (t === 'A') return 'Đầu (A)';
+    if (t === 'B') return 'Đuôi (B)';
+    if (t === 'C') return 'Lô (C)';
+    if (t === 'XIU_CHU') return 'Xỉu chủ (XC)';
+    if (t === 'DAU') return 'Lô 3 con (C3)';
     return t;
   }
 
@@ -149,14 +151,16 @@
 
     const results = X.checkBets(bets, day.stations, state.region, checkAll, stationIdx);
 
-    let total = 0;
+    let totalWin = 0;
+    let totalBet = 0;
     let html = '';
 
     for (const r of results) {
-      total += r.total;
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + displayType(r.bet.type) + '</small>' +
-        (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + ' điểm</small>' : '') + '</span>' +
-        '<span class="ticket-sum' + (r.total ? '' : ' zero') + '">' + (r.total ? X.formatVnd(r.total) : 'Không trúng') + '</span></div>';
+      totalWin += r.total;
+      totalBet += r.bet.qty;
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + displayTypeName(r.bet.type) + '</small>' +
+        (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + '</small>' : '') + '</span>' +
+        '<span class="ticket-sum' + (r.total > 0 ? ' win' : r.total < 0 ? ' lose' : ' zero') + '">' + (r.total > 0 ? '+' + X.formatVnd(r.total) : r.total < 0 ? '−' + X.formatVnd(Math.abs(r.total)) : '0 đ') + '</span></div>';
 
       if (r.stationWins.length) {
         html += '<ul>';
@@ -179,9 +183,10 @@
       html += '</div>';
     }
 
+    const net = totalWin;
     const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[stationIdx] || {}).name) : 'Miền Bắc';
     const head = bets.length
-      ? '<div class="total' + (total ? '' : ' none') + '"><span>' + bets.reduce((s, b) => s + b.qty, 0) + ' điểm · ' + esc(where) + '</span><strong>' + (total ? X.formatVnd(total) : 'Chưa trúng') + '</strong></div>'
+      ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '"><span>' + totalBet + ' điểm · ' + esc(where) + '</span><strong>' + (net > 0 ? '+' + X.formatVnd(net) : net < 0 ? '−' + X.formatVnd(Math.abs(net)) : X.formatVnd(0)) + '</strong></div>'
       : '';
     out.innerHTML = head + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
     if (userAction) renderBoard();
