@@ -19,7 +19,7 @@
   }
 
   const CORS_PROXY = 'https://corsproxy.io/?key=f0816d11&url=';
-  const RSS_BASE = 'https://xskt.com.vn/rss/';
+  const RSS_BASE = 'https://xskt.com.vn/rss-feed/';
 
   async function load(region, quiet) {
     if (state.loading[region]) return;
