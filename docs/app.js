@@ -18,13 +18,17 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  const CORS_PROXY = 'https://corsproxy.io/?key=f0816d11&url=';
+  const RSS_BASE = 'https://xskt.com.vn/rss/';
+
   async function load(region, quiet) {
     if (state.loading[region]) return;
     state.loading[region] = true;
     $('refresh').classList.add('spin');
     if (!quiet) setStatus('Đang tải kết quả…');
     try {
-      const res = await fetch('api/feed/' + X.REGIONS[region].feed + '.rss', { cache: 'no-store' });
+      const feedUrl = RSS_BASE + X.REGIONS[region].feed + '.rss';
+      const res = await fetch(CORS_PROXY + encodeURIComponent(feedUrl), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const days = X.parseFeed(await res.text(), region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
