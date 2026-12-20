@@ -263,22 +263,17 @@
     const all = getAllNumbers(board);
 
     if (bet.type === 'B') {
-      const tail = bet.number;
-      for (const item of all) {
-        if (item.num.length >= 2 && item.num.slice(-2) === tail) {
-          wins.push({ key: item.key, hit: item.num, amount: prize.hit });
-        }
-      }
-    } else if (bet.type === 'A') {
-      const head = bet.number;
       const db = (board.DB || [])[0];
-      if (db && db.length >= 2 && db.slice(0, 2) === head) {
+      if (db && db.length >= 2 && db.slice(-2) === bet.number) {
         wins.push({ key: 'DB', hit: db, amount: prize.hit });
       }
+    } else if (bet.type === 'A') {
+      for (const n of board.G8 || []) {
+        if (n === bet.number) wins.push({ key: 'G8', hit: n, amount: prize.hit });
+      }
     } else if (bet.type === 'C') {
-      const tail = bet.number;
       for (const item of all) {
-        if (item.num.length >= 2 && item.num.slice(-2) === tail) {
+        if (item.num.length >= 2 && item.num.slice(-2) === bet.number) {
           wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }
