@@ -11,6 +11,7 @@
   const TYPES = ['A', 'B', 'AB', 'C', 'XC'];
   const UNIT = 1000;
   const RATE = 0.7;
+  const LO_RATE = 0.8;
   const PAY = { A: 70, B: 70, C: 80, XC: 600 };
 
   function prizeCount(board) {
@@ -170,7 +171,7 @@
     if (bet.type === 'AB') return { cost: money * 2 * RATE, how: bet.amount + 'k × 2 bên × ' + RATE };
     if (bet.type === 'C') {
       const n = prizeCount(board);
-      return { cost: money * n * RATE, how: bet.amount + 'k × ' + n + ' giải × ' + RATE };
+      return { cost: money * n * LO_RATE, how: bet.amount + 'k × ' + n + ' giải × ' + LO_RATE };
     }
     return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
   }
