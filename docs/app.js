@@ -1,5 +1,5 @@
 (function () {
-  const X = window.Xode;
+  const X = window.Loto;
   const $ = (id) => document.getElementById(id);
   const DRAW_WINDOWS = { mn: [16 * 60 + 10, 16 * 60 + 45], mt: [17 * 60 + 10, 17 * 60 + 45], mb: [18 * 60 + 10, 18 * 60 + 40] };
   const ROWS_SOUTH = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'DB'];
@@ -18,17 +18,15 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  const CORS_PROXY = 'https://corsproxy.io/?key=f0816d11&url=';
-  const RSS_BASE = 'https://xskt.com.vn/rss-feed/';
-
   async function load(region, quiet) {
     if (state.loading[region]) return;
     state.loading[region] = true;
     $('refresh').classList.add('spin');
     if (!quiet) setStatus('Đang tải kết quả…');
     try {
-      const feedUrl = RSS_BASE + X.REGIONS[region].feed + '.rss';
-      const res = await fetch(CORS_PROXY + encodeURIComponent(feedUrl), { cache: 'no-store' });
+      const proxy = 'https://corsproxy.io/?key=f0816d11&url=';
+      const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
+      const res = await fetch(proxy + encodeURIComponent(feedUrl), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const days = X.parseFeed(await res.text(), region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
@@ -115,13 +113,11 @@
   }
 
   function renderPrizes() {
-    const types = ['A', 'B', 'C', 'XIU_CHU', 'DAU'];
-    const labels = { A: 'Đầu (số G8)', B: 'Đuôi (2 số cuối ĐB)', C: 'Lô (2 số cuối tất cả)', XIU_CHU: 'Xỉu chủ (3 số cuối ĐB)', DAU: 'Lô 3 con (3 số đầu ĐB)' };
-    const rows = types.map((t) => {
+    const rows = ['A', 'B', 'AB', 'C', 'XC'].map((t) => {
       const p = X.getPrize(state.region, t);
-      return { label: labels[t], amount: p.hit };
+      return '<tr><td>' + t + ' · ' + esc(p.name) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">× ' + p.pay + '</td></tr>';
     });
-    $('prizes').innerHTML = '<tbody>' + rows.map((p) => '<tr><td>' + esc(p.label) + '</td><td class="amt">' + X.formatVnd(p.amount) + '</td></tr>').join('') + '</tbody>';
+    $('prizes').innerHTML = '<tbody>' + rows.join('') + '</tbody>';
   }
 
   function renderAll() {
@@ -131,13 +127,12 @@
     renderBoard();
   }
 
-  function displayTypeName(t) {
-    if (t === 'A') return 'Đầu (A)';
-    if (t === 'B') return 'Đuôi (B)';
-    if (t === 'C') return 'Lô (C)';
-    if (t === 'XIU_CHU') return 'Xỉu chủ (XC)';
-    if (t === 'DAU') return 'Lô 3 con (C3)';
-    return t;
+  function signed(n) {
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + X.formatVnd(Math.abs(n));
+  }
+
+  function tone(n) {
+    return n > 0 ? ' win' : n < 0 ? ' lose' : ' zero';
   }
 
   function runCheck(userAction) {
@@ -148,52 +143,31 @@
     const out = $('result');
     if (!text.trim() || !day) { out.innerHTML = ''; return; }
 
-    const { bets, errors } = X.parseBets(text);
+    const parsed = X.parseBets(text);
+    const here = state.region.toUpperCase();
+    const bets = parsed.bets.filter((b) => !b.region || b.region === here);
+    const elsewhere = parsed.bets.length - bets.length;
     const multi = X.REGIONS[state.region].multi;
     const checkAll = $('all-stations').checked;
-    const stationIdx = state.station;
+    const results = X.checkBets(bets, day.stations, state.region, checkAll, state.station);
 
-    const results = X.checkBets(bets, day.stations, state.region, checkAll, stationIdx);
-
-    let totalWin = 0;
-    let totalCost = 0;
-    let totalPoints = 0;
-    const typeStats = {};
-
-    for (const r of results) {
-      totalWin += r.total;
-      totalCost += r.cost;
-      totalPoints += r.bet.qty;
-      
-      const t = r.bet.type;
-      if (!typeStats[t]) typeStats[t] = { count: 0, points: 0, cost: 0, win: 0 };
-      typeStats[t].count++;
-      typeStats[t].points += r.bet.qty;
-      typeStats[t].cost += r.cost;
-      typeStats[t].win += r.win;
-    }
-
+    let win = 0;
+    let cost = 0;
     let html = '';
-
     for (const r of results) {
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + displayTypeName(r.bet.type) + '</small>' +
-        (r.bet.qty > 1 ? ' <small>× ' + r.bet.qty + '</small>' : '') + '</span>' +
-        '<span class="ticket-sum' + (r.total > 0 ? ' win' : r.total < 0 ? ' lose' : ' zero') + '">' + (r.total > 0 ? '+' + X.formatVnd(r.total) : r.total < 0 ? '−' + X.formatVnd(Math.abs(r.total)) : '0 đ') + '</span></div>';
-
+      win += r.win;
+      cost += r.cost;
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k</small></span>' +
+        '<span class="ticket-sum' + tone(r.total) + '">' + signed(r.total) + '</span></div>' +
+        '<div class="ticket-how">Xác ' + X.formatVnd(r.cost) + ' (' + esc(r.how.join('; ')) + ')' + (r.win ? ' · Trúng ' + X.formatVnd(r.win) : ' · Không trúng') + '</div>';
       if (r.stationWins.length) {
         html += '<ul>';
         for (const sw of r.stationWins) {
+          const si = day.stations.findIndex((s) => s.name === sw.station);
           for (const w of sw.wins) {
-            html += '<li><b>' + esc(w.key) + '</b> ' + X.formatVnd(w.amount) +
-              (r.bet.qty > 1 ? ' × ' + r.bet.qty : '') +
-              ' <span>(' + (multi ? esc(sw.station) + ', ' : '') + 'số ' + esc(w.hit) + ')</span></li>';
-
-            const list = day.stations.find((s) => s.name === sw.station);
-            if (list) {
-              const nums = list.board[w.key] || [];
-              const si = day.stations.indexOf(list);
-              nums.forEach((n, ni) => { if (n === w.hit) state.hits.add(si + ':' + w.key + ':' + ni); });
-            }
+            html += '<li><b>' + w.kind + '</b> ' + r.bet.amount + 'k × ' + X.PAY[w.kind] + ' = ' + X.formatVnd(w.amount) +
+              ' <span>(' + (multi ? esc(sw.station) + ', ' : '') + esc(w.key) + ' ' + esc(w.hit) + ')</span></li>';
+            (day.stations[si].board[w.key] || []).forEach((n, ni) => { if (n === w.hit) state.hits.add(si + ':' + w.key + ':' + ni); });
           }
         }
         html += '</ul>';
@@ -201,24 +175,17 @@
       html += '</div>';
     }
 
-    const net = totalWin;
-    const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[stationIdx] || {}).name) : 'Miền Bắc';
-
-    let summaryHtml = '';
-    if (bets.length) {
-      const breakdown = Object.entries(typeStats).map(([t, s]) => {
-        const typeName = displayTypeName(t).split(' ')[0];
-        return typeName + ': ' + s.points + ' điểm (' + X.formatVnd(s.cost) + ')';
-      }).join(' · ');
-
-      summaryHtml = '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
-        '<div class="total-main"><span>' + totalPoints + ' điểm · ' + esc(where) + '</span><strong>' + (net > 0 ? '+' + X.formatVnd(net) : net < 0 ? '−' + X.formatVnd(Math.abs(net)) : X.formatVnd(0)) + '</strong></div>' +
-        '<div class="total-detail">Tổng cược: ' + X.formatVnd(totalCost) + ' · Trúng: ' + X.formatVnd(totalWin + totalCost) + '</div>' +
-        '<div class="total-breakdown">' + esc(breakdown) + '</div>' +
-        '</div>';
-    }
-
-    out.innerHTML = summaryHtml + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
+    const net = win - cost;
+    const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[state.station] || {}).name) : 'Miền Bắc';
+    const head = results.length
+      ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
+        '<div class="total-main"><span>' + results.length + ' con · ' + esc(where) + '</span><strong>' + signed(net) + '</strong></div>' +
+        '<div class="total-detail">Trúng ' + X.formatVnd(win) + ' − Xác ' + X.formatVnd(cost) + ' = ' + signed(net) + '</div>' +
+        '<div class="total-breakdown">Xác = tiền cược × ' + X.RATE + ' (lô nhân thêm số giải của đài). Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
+        '</div>'
+      : '';
+    const note = elsewhere ? '<div class="note">' + elsewhere + ' con ghi miền khác, chuyển tab để dò.</div>' : '';
+    out.innerHTML = head + note + html + (parsed.errors.length ? '<div class="errors">' + parsed.errors.map(esc).join('<br>') + '</div>' : '');
     if (userAction) renderBoard();
   }
 

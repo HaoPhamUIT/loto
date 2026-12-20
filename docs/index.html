@@ -4,13 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f5132">
-<title>Xode</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f5132'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='system-ui' font-weight='700'%3EX%3C/text%3E%3C/svg%3E">
+<title>Loto</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f5132'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='system-ui' font-weight='700'%3EL%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
+<style>
+#pin-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:#0f5132;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999}
+#pin-screen.hidden{display:none}
+#pin-box{text-align:center;padding:20px}
+#pin-box h2{color:#fff;margin-bottom:20px;font-size:1.5rem}
+#pin-input{font-size:24px;padding:15px 20px;border-radius:8px;border:2px solid #198754;outline:none;text-align:center;letter-spacing:8px;width:150px;margin-bottom:15px}
+#pin-input:focus{border-color:#28a745}
+#pin-error{color:#ffc107;margin-bottom:15px;min-height:24px}
+#pin-btn{background:#198754;color:#fff;border:none;padding:12px 40px;font-size:18px;border-radius:8px;cursor:pointer}
+#pin-btn:active{background:#157347}
+@media (max-width:480px){
+  #pin-box{padding:15px}
+  #pin-box h2{font-size:1.2rem}
+  #pin-input{font-size:20px;padding:12px 15px;width:130px}
+}
+</style>
 </head>
 <body>
+<div id="pin-screen">
+  <div id="pin-box">
+    <h2>Nhập mã PIN</h2>
+    <input type="number" id="pin-input" maxlength="5" placeholder="·····" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+    <p id="pin-error"></p>
+    <button id="pin-btn">Vào</button>
+  </div>
+</div>
+
 <header class="top">
-  <div class="brand"><span class="logo">X</span><div><h1>Xode</h1><p>Dò số ba miền</p></div></div>
+  <div class="brand"><span class="logo">L</span><div><h1>Loto</h1><p>Dò số ba miền</p></div></div>
   <button id="refresh" class="icon-btn" title="Tải lại kết quả" aria-label="Tải lại kết quả">↻</button>
 </header>
 
@@ -31,8 +56,8 @@
 
   <section class="card">
     <h2>Nhập số</h2>
-    <p class="hint" id="bet-hint">Nhập số loại điểm (VD: <code>48A10</code> = đầu 48, 10 điểm; <code>84B5</code> = đuôi 84, 5 điểm; <code>123C</code> = lô 123). Loại: A (đầu 600k), B (đuôi 70k), C (lô 80k), XC (xỉu chủ 600k), C3 (lô 3 con 600k). Mặc định B (đuôi).</p>
-    <textarea id="bets" rows="5" inputmode="numeric" placeholder="48A10&#10;84B5&#10;123C&#10;456 XC"></textarea>
+    <p class="hint" id="bet-hint">Dán nguyên tin nhắn. Các số đứng trước dùng chung loại và tiền (k) phía sau: <code>48,84,C20</code> = 48 và 84 lô 20k; <code>47ab50</code> = 47 đầu đuôi 50k; <code>98b280</code>. Loại: A (giải 8), B (2 số cuối ĐB), AB, C (lô), XC. Dòng có MB/MN/MT chỉ dò ở miền đó.</p>
+    <textarea id="bets" rows="5" placeholder="48,84,C20&#10;47ab50&#10;MB 90. 47_ 27 C 30"></textarea>
     <label class="check"><input type="checkbox" id="all-stations"> Dò với tất cả các đài trong ngày</label>
     <div class="actions"><button id="check" class="primary">Dò số</button><button id="clear" class="ghost">Xoá</button></div>
     <div id="result"></div>
@@ -44,9 +69,9 @@
   </section>
 
   <details class="card">
-    <summary><h2>Cơ cấu tính (đánh 1.000 đ)</h2></summary>
+    <summary><h2>Cách tính</h2></summary>
     <table class="prizes" id="prizes"></table>
-    <p class="hint">A: 2 số đầu ĐB trúng 3tr5. B: 2 số cuối tất cả trúng 70k. C (Lô): 2 số cuối tất cả trúng 80k. XC: 3 số cuối ĐB trúng 600k. C3: 3 số đầu ĐB trúng 600k.</p>
+    <p class="hint">Trúng = tiền cược × hệ số, lô tính mỗi lần ra. Xác = tiền cược × 0,7; AB tính 2 bên; lô nhân số giải của đài (MN/MT 18, MB 27).</p>
   </details>
 </main>
 
@@ -54,5 +79,65 @@
 
 <script src="lib.js"></script>
 <script src="app.js"></script>
+<script>
+(function(){
+  const PIN='23455';
+  const KEY='loto_access';
+  const KEY_TIME='loto_access_time';
+  const TIMEOUT=10*60*1000;
+  const screen=document.getElementById('pin-screen');
+  const input=document.getElementById('pin-input');
+  const error=document.getElementById('pin-error');
+  const btn=document.getElementById('pin-btn');
+  let timer=null;
+  
+  function lock(){
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY_TIME);
+    screen.classList.remove('hidden');
+    input.value='';
+    error.textContent='';
+    input.focus();
+  }
+  
+  function resetTimer(){
+    clearTimeout(timer);
+    localStorage.setItem(KEY_TIME,Date.now());
+    timer=setTimeout(lock,TIMEOUT);
+  }
+  
+  function checkPin(){
+    if(input.value===PIN){
+      localStorage.setItem(KEY,'1');
+      localStorage.setItem(KEY_TIME,Date.now());
+      screen.classList.add('hidden');
+      resetTimer();
+    }else{
+      error.textContent='Sai mã PIN';
+      input.value='';
+      input.focus();
+    }
+  }
+  
+  const lastTime=parseInt(localStorage.getItem(KEY_TIME)||'0');
+  if(localStorage.getItem(KEY) && (Date.now()-lastTime)<TIMEOUT){
+    screen.classList.add('hidden');
+    resetTimer();
+  }else{
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY_TIME);
+  }
+  
+  input.focus();
+  input.addEventListener('keydown',function(e){
+    if(e.key==='Enter') checkPin();
+  });
+  btn.addEventListener('click',checkPin);
+  
+  ['click','keydown','mousemove','scroll'].forEach(function(ev){
+    document.addEventListener(ev,resetTimer,true);
+  });
+})();
+</script>
 </body>
 </html>

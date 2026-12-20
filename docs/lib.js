@@ -8,15 +8,22 @@
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
 
-  const TYPES = ['A', 'B', 'C', 'XIU_CHU', 'DAU'];
+  const TYPES = ['A', 'B', 'AB', 'C', 'XC'];
+  const UNIT = 1000;
+  const RATE = 0.7;
+  const PAY = { A: 70, B: 70, C: 80, XC: 600 };
+
+  function prizeCount(board) {
+    return Object.values(board).reduce((s, a) => s + a.length, 0);
+  }
 
   function getPrize(region, type) {
     const prizes = {
-      A: { name: 'Đầu', hit: 3500000, cost: 60000 },
-      B: { name: 'Đuôi', hit: 70000, cost: 70000 },
-      C: { name: 'Lô', hit: 80000, cost: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
-      XIU_CHU: { name: 'Xỉu chủ', hit: 600000, cost: 600000 },
-      DAU: { name: 'Lô 3 con', hit: 600000, cost: 600000 },
+      A: { name: 'Đầu', rule: 'Trùng số giải 8', pay: PAY.A },
+      B: { name: 'Đuôi', rule: 'Trùng 2 số cuối giải ĐB', pay: PAY.B },
+      AB: { name: 'Đầu đuôi', rule: 'A và B, mỗi bên một lần tiền', pay: PAY.A },
+      C: { name: 'Lô', rule: 'Trùng 2 số cuối mọi giải, mỗi lần ra tính một lần', pay: PAY.C },
+      XC: { name: 'Xỉu chủ', rule: 'Trùng 3 số cuối giải ĐB', pay: PAY.XC },
     };
     return prizes[type];
   }
@@ -97,154 +104,35 @@
     return days;
   }
 
+  function parseLine(line, lineNo, bets, errors) {
+    let region = null;
+    const body = line.replace(/\b(MN|MT|MB)\b/gi, (m) => { region = m.toUpperCase(); return ' '; });
+    const tokens = body.match(/\d+|[a-zA-Z]+/g) || [];
+    let pending = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (/^\d+$/.test(tok)) { pending.push(tok); continue; }
+      const type = tok.toUpperCase();
+      if (!TYPES.includes(type)) { errors.push('Dòng ' + lineNo + ': không hiểu "' + tok + '"'); pending = []; continue; }
+      const amt = tokens[i + 1];
+      if (!amt || !/^\d+$/.test(amt)) { errors.push('Dòng ' + lineNo + ': ' + tok + ' thiếu tiền'); pending = []; continue; }
+      i++;
+      if (!pending.length) { errors.push('Dòng ' + lineNo + ': ' + tok + amt + ' thiếu số'); continue; }
+      for (const number of pending) {
+        const need = type === 'XC' ? 3 : 2;
+        if (number.length !== need) { errors.push('Dòng ' + lineNo + ': ' + number + ' ' + type + ' cần ' + need + ' chữ số'); continue; }
+        bets.push({ number, type, amount: +amt, region, line: lineNo });
+      }
+      pending = [];
+    }
+    if (pending.length) errors.push('Dòng ' + lineNo + ': ' + pending.join(', ') + ' thiếu loại và tiền');
+  }
+
   function parseBets(text) {
     const bets = [];
     const errors = [];
-
-    const normalize = text
-      .replace(/\.\.|—|–/g, ' ')
-      .replace(/_/g, ' ')
-      .replace(/,/g, ' ')
-      .replace(/\s*\.\s*/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    const tokens = normalize.split(/\s+/);
-    let currentRegion = null;
-    let lastNumber = null;
-
-    for (let i = 0; i < tokens.length; i++) {
-      let tok = tokens[i];
-
-      const rm = tok.match(/^(MN|MT|MB)$/i);
-      if (rm) {
-        currentRegion = rm[1].toUpperCase();
-        continue;
-      }
-
-      const parsed = parseToken(tok, tokens, i, currentRegion, lastNumber);
-      if (parsed.bets) {
-        for (const b of parsed.bets) {
-          bets.push(b);
-          lastNumber = b.number;
-        }
-        i = parsed.nextIdx;
-      } else if (parsed.error) {
-        errors.push(parsed.error);
-      }
-    }
-
+    text.split(/\n/).forEach((line, i) => { if (line.trim()) parseLine(line, i + 1, bets, errors); });
     return { bets, errors };
-  }
-
-  function parseToken(tok, tokens, idx, region, lastNumber) {
-    tok = tok.trim();
-    if (!tok) return { error: null };
-
-    const regionMatch = tok.match(/^(MN|MT|MB)$/i);
-    if (regionMatch) return { error: null };
-
-    const typeOnly = tok.match(/^(A|B|C|XC|C3)$/i);
-    if (typeOnly) {
-      let type = typeOnly[1].toUpperCase();
-      if (type === 'XC') type = 'XIU_CHU';
-      if (type === 'C3') type = 'DAU';
-
-      const next = tokens[idx + 1];
-      if (next && next.match(/^\d+$/)) {
-        const qty = Math.max(1, Math.min(999, +next));
-        if (lastNumber) {
-          const numLen = lastNumber.length;
-          if ((type === 'A' || type === 'B') && numLen !== 2) {
-            return { error: tok + ': A/B cần 2 chữ số' };
-          }
-          if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
-            return { error: tok + ': cần 3 chữ số' };
-          }
-          return { bets: [{ number: lastNumber, qty, type, region }], nextIdx: idx + 1 };
-        }
-        return { error: tok + ': thiếu số trước loại' };
-      }
-
-      if (lastNumber) {
-        const numLen = lastNumber.length;
-        if ((type === 'A' || type === 'B') && numLen !== 2) {
-          return { error: tok + ': A/B cần 2 chữ số' };
-        }
-        if ((type === 'C' || type === 'XIU_CHU' || type === 'DAU') && numLen !== 3) {
-          return { error: tok + ': cần 3 chữ số' };
-        }
-        return { bets: [{ number: lastNumber, qty: 1, type, region }], nextIdx: idx };
-      }
-      return { error: tok + ': thiếu số trước loại' };
-    }
-
-    const mC3 = tok.match(/^(\d{2,3})C3$/i);
-    if (mC3) {
-      const num = mC3[1];
-      if (num.length === 2) {
-        return { bets: [{ number: num, qty: 1, type: 'B', region }], nextIdx: idx };
-      }
-      return { bets: [{ number: num, qty: 1, type: 'DAU', region }], nextIdx: idx };
-    }
-
-    const mXC = tok.match(/^(\d{3})XC$/i);
-    if (mXC) {
-      return { bets: [{ number: mXC[1], qty: 1, type: 'XIU_CHU', region }], nextIdx: idx };
-    }
-
-    const mNumTypeQty = tok.match(/^(\d{2,3})([AaBbCc])(\d+)$/);
-    if (mNumTypeQty) {
-      const num = mNumTypeQty[1];
-      let typeRaw = mNumTypeQty[2].toUpperCase();
-      const qty = Math.max(1, Math.min(999, +mNumTypeQty[3]));
-
-      if (typeRaw === 'C' && num.length === 2) {
-        return { bets: [{ number: num, qty: 1, type: 'B', region }, { number: lastNumber || '000', qty, type: 'C', region }], nextIdx: idx };
-      }
-
-      let type = typeRaw;
-      if (type === 'A') type = 'A';
-      else if (type === 'B') type = 'B';
-      else if (type === 'C') type = 'C';
-
-      if (num.length === 3 && type === 'B') type = 'C';
-
-      return { bets: [{ number: num, qty, type, region }], nextIdx: idx };
-    }
-
-    const mCQty = tok.match(/^C(\d+)$/i);
-    if (mCQty) {
-      const qty = Math.max(1, Math.min(999, +mCQty[1]));
-      if (lastNumber) {
-        if (lastNumber.length === 3) {
-          return { bets: [{ number: lastNumber, qty, type: 'C', region }], nextIdx: idx };
-        }
-        return { bets: [{ number: lastNumber, qty, type: 'C', region }], nextIdx: idx };
-      }
-      return { error: tok + ': thiếu số trước loại C' };
-    }
-
-    const mTypeQty = tok.match(/^(A|B|XC)(\d+)$/i);
-    if (mTypeQty) {
-      const qty = Math.max(1, Math.min(999, +mTypeQty[2]));
-      let type = mTypeQty[1].toUpperCase();
-      if (type === 'XC') type = 'XIU_CHU';
-      if (lastNumber) {
-        return { bets: [{ number: lastNumber, qty, type, region }], nextIdx: idx };
-      }
-      return { error: tok + ': thiếu số trước loại' };
-    }
-
-    const simple = tok.match(/^(\d{2,3})$/);
-    if (simple) {
-      const num = simple[1];
-      let type = 'B';
-      if (num.length === 3) type = 'C';
-      return { bets: [{ number: num, qty: 1, type, region }], nextIdx: idx };
-    }
-
-    return { error: tok + ': không đọc được' };
   }
 
   function getAllNumbers(board) {
@@ -257,72 +145,60 @@
     return all;
   }
 
-  function checkBet(bet, board, region) {
-    const prize = getPrize(region, bet.type);
+  function checkBet(bet, board) {
+    const money = bet.amount * UNIT;
+    const db = (board.DB || [])[0] || '';
     const wins = [];
-    const all = getAllNumbers(board);
-
-    if (bet.type === 'B') {
-      const db = (board.DB || [])[0];
-      if (db && db.length >= 2 && db.slice(-2) === bet.number) {
-        wins.push({ key: 'DB', hit: db, amount: prize.hit });
-      }
-    } else if (bet.type === 'A') {
-      for (const n of board.G8 || []) {
-        if (n === bet.number) wins.push({ key: 'G8', hit: n, amount: prize.hit });
-      }
-    } else if (bet.type === 'C') {
-      for (const item of all) {
-        if (item.num.length >= 2 && item.num.slice(-2) === bet.number) {
-          wins.push({ key: item.key, hit: item.num, amount: prize.hit });
-        }
-      }
-    } else if (bet.type === 'XIU_CHU') {
-      const db = (board.DB || [])[0];
-      if (db && db.length >= 3 && db.slice(-3) === bet.number) {
-        wins.push({ key: 'DB', hit: db, amount: prize.hit });
-      }
-    } else if (bet.type === 'DAU') {
-      const db = (board.DB || [])[0];
-      if (db && db.length >= 3 && db.slice(0, 3) === bet.number) {
-        wins.push({ key: 'DB', hit: db, amount: prize.hit });
-      }
+    const add = (kind, key, hit, pay) => wins.push({ kind, key, hit, amount: money * pay });
+    if (bet.type === 'A' || bet.type === 'AB') {
+      for (const n of board.G8 || []) if (n === bet.number) add('A', 'G8', n, PAY.A);
     }
-
+    if (bet.type === 'B' || bet.type === 'AB') {
+      if (db.slice(-2) === bet.number) add('B', 'DB', db, PAY.B);
+    }
+    if (bet.type === 'C') {
+      for (const item of getAllNumbers(board)) if (item.num.slice(-2) === bet.number) add('C', item.key, item.num, PAY.C);
+    }
+    if (bet.type === 'XC') {
+      if (db.slice(-3) === bet.number) add('XC', 'DB', db, PAY.XC);
+    }
     return wins;
   }
 
+  function betCost(bet, board) {
+    const money = bet.amount * UNIT;
+    if (bet.type === 'AB') return { cost: money * 2 * RATE, how: bet.amount + 'k × 2 bên × ' + RATE };
+    if (bet.type === 'C') {
+      const n = prizeCount(board);
+      return { cost: money * n * RATE, how: bet.amount + 'k × ' + n + ' giải × ' + RATE };
+    }
+    return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
+  }
+
   function checkBets(bets, stations, region, checkAll, stationIdx) {
-    const results = [];
-    const stationList = checkAll ? stations.map((_, i) => i) : [stationIdx];
-
-    for (const bet of bets) {
-      const prize = getPrize(region, bet.type);
-      const betCost = prize.cost * bet.qty;
-      const betResult = { bet, stationWins: [], win: 0, cost: betCost, total: -betCost };
-
-      for (const si of stationList) {
-        const st = stations[si];
-        if (!st) continue;
-        const wins = checkBet(bet, st.board, region);
-        if (wins.length > 0) {
-          betResult.stationWins.push({ station: st.name, wins });
-          const winAmount = wins.reduce((s, w) => s + w.amount, 0) * bet.qty;
-          betResult.win += winAmount;
-          betResult.total += winAmount;
+    const list = checkAll ? stations : [stations[stationIdx]].filter(Boolean);
+    return bets.map((bet) => {
+      const r = { bet, stationWins: [], win: 0, cost: 0, how: [] };
+      for (const st of list) {
+        const c = betCost(bet, st.board);
+        r.cost += c.cost;
+        r.how.push((list.length > 1 ? st.name + ': ' : '') + c.how);
+        const wins = checkBet(bet, st.board);
+        if (wins.length) {
+          r.stationWins.push({ station: st.name, wins });
+          r.win += wins.reduce((s, w) => s + w.amount, 0);
         }
       }
-      results.push(betResult);
-    }
-
-    return results;
+      r.total = r.win - r.cost;
+      return r;
+    });
   }
 
   function formatVnd(n) {
-    return n.toLocaleString('vi-VN') + ' đ';
+    return Math.round(n).toLocaleString('vi-VN') + ' đ';
   }
 
-  const api = { REGIONS, getPrize, TYPES, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
+  const api = { REGIONS, getPrize, TYPES, RATE, PAY, betCost, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Xode = api;
+  else root.Loto = api;
 })(typeof window !== 'undefined' ? window : globalThis);
