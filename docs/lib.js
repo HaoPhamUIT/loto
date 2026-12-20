@@ -146,13 +146,22 @@
     return all;
   }
 
+  function headKey(board) {
+    return board.G8 ? 'G8' : 'G7';
+  }
+
+  function headCount(board) {
+    return (board[headKey(board)] || []).length || 1;
+  }
+
   function checkBet(bet, board) {
     const money = bet.amount * UNIT;
     const db = (board.DB || [])[0] || '';
     const wins = [];
     const add = (kind, key, hit, pay) => wins.push({ kind, key, hit, amount: money * pay });
     if (bet.type === 'A' || bet.type === 'AB') {
-      for (const n of board.G8 || []) if (n === bet.number) add('A', 'G8', n, PAY.A);
+      const key = headKey(board);
+      for (const n of board[key] || []) if (n.slice(-2) === bet.number) add('A', key, n, PAY.A);
     }
     if (bet.type === 'B' || bet.type === 'AB') {
       if (db.slice(-2) === bet.number) add('B', 'DB', db, PAY.B);
@@ -168,10 +177,10 @@
 
   function betCost(bet, board) {
     const money = bet.amount * UNIT;
-    if (bet.type === 'AB') return { cost: money * 2 * RATE, how: bet.amount + 'k × 2 bên × ' + RATE };
-    if (bet.type === 'C') {
-      return { cost: money * LO_RATE, how: bet.amount + 'k × ' + LO_RATE };
-    }
+    const a = headCount(board);
+    if (bet.type === 'C') return { cost: money * LO_RATE, how: bet.amount + 'k × ' + LO_RATE };
+    if (bet.type === 'A') return { cost: money * a * RATE, how: a > 1 ? bet.amount + 'k × ' + a + ' số giải 7 × ' + RATE : bet.amount + 'k × ' + RATE };
+    if (bet.type === 'AB') return { cost: money * (a + 1) * RATE, how: a > 1 ? bet.amount + 'k × (' + a + ' số giải 7 + 1 ĐB) × ' + RATE : bet.amount + 'k × 2 bên × ' + RATE };
     return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
   }
 
