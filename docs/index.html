@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>Xode</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f5132'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='system-ui' font-weight='700'%3EX%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">X</span><div><h1>Xode</h1><p>Dò số ba miền</p></div></div>
+  <button id="refresh" class="icon-btn" title="Tải lại kết quả" aria-label="Tải lại kết quả">↻</button>
+</header>
+
+<nav class="regions" role="tablist">
+  <button role="tab" data-region="mn" class="on">Miền Nam</button>
+  <button role="tab" data-region="mt">Miền Trung</button>
+  <button role="tab" data-region="mb">Miền Bắc</button>
+</nav>
+
+<main>
+  <section class="card">
+    <div class="row">
+      <label class="field"><span>Ngày quay</span><select id="day"></select></label>
+      <label class="field" id="station-wrap"><span>Đài</span><select id="station"></select></label>
+    </div>
+    <p id="status" class="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>Nhập số</h2>
+    <p class="hint" id="bet-hint">Nhập số loại điểm (VD: <code>48A10</code> = đầu 48, 10 điểm; <code>84B5</code> = đuôi 84, 5 điểm; <code>123C</code> = lô 123). Loại: A (đầu 600k), B (đuôi 70k), C (lô 80k), XC (xỉu chủ 600k), C3 (lô 3 con 600k). Mặc định B (đuôi).</p>
+    <textarea id="bets" rows="5" inputmode="numeric" placeholder="48A10&#10;84B5&#10;123C&#10;456 XC"></textarea>
+    <label class="check"><input type="checkbox" id="all-stations"> Dò với tất cả các đài trong ngày</label>
+    <div class="actions"><button id="check" class="primary">Dò số</button><button id="clear" class="ghost">Xoá</button></div>
+    <div id="result"></div>
+  </section>
+
+  <section class="card">
+    <div class="board-head"><h2 id="board-title">Kết quả</h2><a id="source" target="_blank" rel="noopener">Nguồn</a></div>
+    <table class="board" id="board"></table>
+  </section>
+
+  <details class="card">
+    <summary><h2>Cơ cấu tính (đánh 1.000 đ)</h2></summary>
+    <table class="prizes" id="prizes"></table>
+    <p class="hint">A: 2 số đầu giải ĐB trúng 600k. B: 2 số cuối bất kỳ trúng 70k. C: 3 số cuối bất kỳ trúng 80k. XC: 3 số cuối ĐB trúng 600k. C3: 3 số đầu ĐB trúng 600k.</p>
+  </details>
+</main>
+
+<footer class="foot">Kết quả lấy từ RSS của xskt.com.vn. Chỉ dùng để tham khảo.</footer>
+
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
