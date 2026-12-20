@@ -181,7 +181,7 @@
       ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
         '<div class="total-main"><span>' + results.length + ' con · ' + esc(where) + '</span><strong>' + signed(net) + '</strong></div>' +
         '<div class="total-detail">Trúng ' + X.formatVnd(win) + ' − Xác ' + X.formatVnd(cost) + ' = ' + signed(net) + '</div>' +
-        '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × số giải × 0,8. Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
+        '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4. Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
         '</div>'
       : '';
     const note = elsewhere ? '<div class="note">' + elsewhere + ' con ghi miền khác, chuyển tab để dò.</div>' : '';
