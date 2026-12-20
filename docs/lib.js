@@ -12,7 +12,7 @@
 
   function getPrize(region, type) {
     const prizes = {
-      A: { name: 'Đầu', hit: 600000, cost: 600000 },
+      A: { name: 'Đầu', hit: 3500000, cost: 60000 },
       B: { name: 'Đuôi', hit: 70000, cost: 70000 },
       C: { name: 'Lô', hit: 80000, cost: 80000, mult: region === 'mb' ? 21.6 : 14.4 },
       XIU_CHU: { name: 'Xỉu chủ', hit: 600000, cost: 600000 },
@@ -278,7 +278,7 @@
     } else if (bet.type === 'C') {
       const tail = bet.number;
       for (const item of all) {
-        if (item.num.length >= 3 && item.num.slice(-3) === tail) {
+        if (item.num.length >= 2 && item.num.slice(-2) === tail) {
           wins.push({ key: item.key, hit: item.num, amount: prize.hit });
         }
       }

@@ -116,7 +116,7 @@
 
   function renderPrizes() {
     const types = ['A', 'B', 'C', 'XIU_CHU', 'DAU'];
-    const labels = { A: 'Đầu (2 số đầu ĐB)', B: 'Đuôi (2 số cuối)', C: 'Lô (3 số cuối)', XIU_CHU: 'Xỉu chủ (3 số cuối ĐB)', DAU: 'Lô 3 con (3 số đầu ĐB)' };
+    const labels = { A: 'Đầu (2 số đầu ĐB)', B: 'Đuôi (2 số cuối)', C: 'Lô (2 số cuối tất cả)', XIU_CHU: 'Xỉu chủ (3 số cuối ĐB)', DAU: 'Lô 3 con (3 số đầu ĐB)' };
     const rows = types.map((t) => {
       const p = X.getPrize(state.region, t);
       return { label: labels[t], amount: p.hit };
