@@ -39,32 +39,30 @@
   <button id="refresh" class="icon-btn" title="Tải lại kết quả" aria-label="Tải lại kết quả">↻</button>
 </header>
 
-<nav class="regions" role="tablist">
-  <button role="tab" data-region="mn" class="on">Miền Nam</button>
-  <button role="tab" data-region="mt">Miền Trung</button>
-  <button role="tab" data-region="mb">Miền Bắc</button>
-</nav>
 
 <main>
   <section class="card">
-    <div class="row">
+    <div class="row single">
       <label class="field"><span>Ngày quay</span><select id="day"></select></label>
-      <label class="field" id="station-wrap"><span>Đài</span><select id="station"></select></label>
     </div>
     <p id="status" class="status"></p>
   </section>
 
   <section class="card">
     <h2>Nhập số</h2>
-    <p class="hint" id="bet-hint">Dán nguyên tin nhắn. Các số đứng trước dùng chung loại và tiền (k) phía sau: <code>48,84,C20</code> = 48 và 84 lô 20k; <code>24 ab24 c8</code> = 24 đánh AB 24k và lô 8k; <code>70 lô 10</code>. Số 3 chữ với A/B/AB là 3 con: <code>898 998B98</code> = 3 số cuối ĐB; A 3 con dò giải 7 (MB: 3 số giải 6). Đài viết tắt áp dụng cho các số phía sau: <code>Kg</code>, <code>Kg,DL</code>, <code>Tg+kg</code>, <code>Dalat</code>; <code>3d</code>/<code>3dai</code> = 3 đài; <code>2phụ</code> = các đài trừ đài chính. Không ghi đài thì dò theo ô Đài bên trên.</p>
+    <p class="hint" id="bet-hint">Dán nguyên tin nhắn. Các số đứng trước dùng chung loại và tiền (k) phía sau: <code>48,84,C20</code> = 48 và 84 lô 20k; <code>24 ab24 c8</code> = 24 đánh AB 24k và lô 8k; <code>70 lô 10</code>. Số 3 chữ với A/B/AB là 3 con: <code>898 998B98</code> = 3 số cuối ĐB; A 3 con dò giải 7 (MB: 3 số giải 6). Đài viết tắt áp dụng cho các số phía sau: <code>Kg</code>, <code>Kg,DL</code>, <code>Tg+kg</code>, <code>Dalat</code>; <code>3d</code>/<code>3dai</code> = 3 đài; <code>2phụ</code> = các đài trừ đài chính. Miền tự nhận theo tên đài; <code>MB</code> cho Miền Bắc; <code>3d</code> không ghi miền là Miền Nam; thứ 7 có 4 đài thì dùng <code>4d</code>. Đài ghi ở dòng nào chỉ áp dụng cho dòng đó.</p>
     <textarea id="bets" rows="5" placeholder="48,84,C20&#10;47ab50&#10;MB 90. 47_ 27 C 30"></textarea>
-    <label class="check"><input type="checkbox" id="all-stations"> Dò với tất cả các đài trong ngày</label>
     <div class="actions"><button id="check" class="primary">Dò số</button><button id="clear" class="ghost">Xoá</button></div>
     <div id="result"></div>
   </section>
 
   <section class="card">
     <div class="board-head"><h2 id="board-title">Kết quả</h2><a id="source" target="_blank" rel="noopener">Nguồn</a></div>
+    <nav class="regions board-tabs" role="tablist">
+      <button role="tab" data-region="mn" class="on">Miền Nam</button>
+      <button role="tab" data-region="mt">Miền Trung</button>
+      <button role="tab" data-region="mb">Miền Bắc</button>
+    </nav>
     <table class="board" id="board"></table>
   </section>
 

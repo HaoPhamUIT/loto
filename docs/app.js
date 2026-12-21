@@ -6,7 +6,9 @@
   const ROWS_NORTH = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7'];
   const SHORT = { DB: 'ĐB', G1: 'G.1', G2: 'G.2', G3: 'G.3', G4: 'G.4', G5: 'G.5', G6: 'G.6', G7: 'G.7', G8: 'G.8' };
 
-  const state = { region: 'mn', days: {}, dayId: null, station: 0, hits: new Set(), timer: null, loading: {} };
+  const REG = ['mn', 'mt', 'mb'];
+  const LABEL = { mn: 'MN', mt: 'MT', mb: 'MB' };
+  const state = { view: 'mn', days: {}, dayId: null, hits: {}, timer: null, loading: {}, failed: {} };
 
   function setStatus(text, err) {
     const el = $('status');
@@ -18,11 +20,10 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  async function load(region, quiet) {
+  async function load(region) {
     if (state.loading[region]) return;
     state.loading[region] = true;
     $('refresh').classList.add('spin');
-    if (!quiet) setStatus('Đang tải kết quả…');
     try {
       const proxy = 'https://corsproxy.io/?key=f0816d11&url=';
       const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
@@ -31,17 +32,32 @@
       const days = X.parseFeed(await res.text(), region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
       state.days[region] = days;
-      if (region === state.region) {
-        if (!days.some((d) => d.id === state.dayId)) state.dayId = days[0].id;
-        renderAll();
-        const t = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-        setStatus('Cập nhật lúc ' + t + (inDrawWindow(region) ? ' · đang quay, tự tải lại mỗi 30 giây' : ''));
-      }
+      delete state.failed[region];
     } catch (e) {
-      if (region === state.region) setStatus('Không tải được kết quả (' + e.message + '). Bấm ↻ để thử lại.', true);
+      state.failed[region] = e.message;
     } finally {
       state.loading[region] = false;
       if (!Object.values(state.loading).some(Boolean)) $('refresh').classList.remove('spin');
+      afterLoad();
+    }
+  }
+
+  function loadAll() {
+    setStatus('Đang tải kết quả…');
+    REG.forEach((r) => load(r));
+  }
+
+  function afterLoad() {
+    const ids = dayIds();
+    if (ids.length && !ids.includes(state.dayId)) state.dayId = ids[0];
+    renderAll();
+    const failed = Object.entries(state.failed);
+    if (failed.length) {
+      setStatus('Không tải được ' + failed.map(([r, m]) => X.REGIONS[r].name + ' (' + m + ')').join(', ') + '. Bấm ↻ để thử lại.', true);
+    } else if (!Object.values(state.loading).some(Boolean)) {
+      const t = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const live = REG.filter(inDrawWindow).map((r) => X.REGIONS[r].name);
+      setStatus('Cập nhật lúc ' + t + (live.length ? ' · ' + live.join(', ') + ' đang quay, tự tải lại mỗi 30 giây' : ''));
     }
   }
 
@@ -61,39 +77,39 @@
   function schedule() {
     clearInterval(state.timer);
     state.timer = setInterval(() => {
-      if (inDrawWindow(state.region) && !document.hidden) load(state.region, true);
+      if (!document.hidden) REG.filter(inDrawWindow).forEach((r) => load(r));
     }, 30000);
   }
 
-  function currentDay() {
-    return (state.days[state.region] || []).find((d) => d.id === state.dayId);
+  function dayIds() {
+    const ids = new Set();
+    for (const r of REG) for (const d of state.days[r] || []) ids.add(d.id);
+    return [...ids].sort().reverse();
+  }
+
+  function dayFor(region) {
+    return (state.days[region] || []).find((d) => d.id === state.dayId);
   }
 
   function renderSelectors() {
-    const days = state.days[state.region] || [];
-    $('day').innerHTML = days.map((d) => {
+    $('day').innerHTML = dayIds().map((id) => {
+      const d = REG.map((r) => (state.days[r] || []).find((x) => x.id === id)).find(Boolean);
       const label = d.weekday + ', ' + String(d.date.d).padStart(2, '0') + '/' + String(d.date.m).padStart(2, '0') + '/' + d.date.y;
-      return '<option value="' + d.id + '"' + (d.id === state.dayId ? ' selected' : '') + '>' + esc(label) + '</option>';
+      return '<option value="' + id + '"' + (id === state.dayId ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
-    const day = currentDay();
-    const multi = X.REGIONS[state.region].multi;
-    $('station-wrap').hidden = !multi;
-    $('day').closest('.row').classList.toggle('single', !multi);
-    $('all-stations').closest('.check').hidden = !multi;
-    if (day && multi) {
-      if (state.station >= day.stations.length) state.station = 0;
-      $('station').innerHTML = day.stations.map((s, i) => '<option value="' + i + '"' + (i === state.station ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
-    }
   }
 
   function renderBoard() {
-    const day = currentDay();
+    document.querySelectorAll('.regions button').forEach((b) => b.classList.toggle('on', b.dataset.region === state.view));
+    const day = dayFor(state.view);
     const table = $('board');
-    if (!day) { table.innerHTML = ''; return; }
-    const south = X.REGIONS[state.region].multi;
+    const name = X.REGIONS[state.view].name;
+    if (!day) { table.innerHTML = '<tbody><tr><td class="wait">Chưa có kết quả ' + esc(name) + ' ngày này</td></tr></tbody>'; $('board-title').textContent = 'Kết quả ' + name; return; }
+    const south = X.REGIONS[state.view].multi;
+    const hits = state.hits[state.view] || new Set();
     table.classList.toggle('north', !south);
     const rows = south ? ROWS_SOUTH : ROWS_NORTH;
-    $('board-title').textContent = 'Kết quả ' + X.REGIONS[state.region].name + ' ' + String(day.date.d).padStart(2, '0') + '/' + String(day.date.m).padStart(2, '0');
+    $('board-title').textContent = 'Kết quả ' + name + ' ' + String(day.date.d).padStart(2, '0') + '/' + String(day.date.m).padStart(2, '0');
     $('source').href = day.link || '#';
     let html = '';
     if (south) html += '<thead><tr><th></th>' + day.stations.map((s) => '<th>' + esc(s.name) + '</th>').join('') + '</tr></thead>';
@@ -103,7 +119,7 @@
       day.stations.forEach((s, si) => {
         const nums = s.board[key];
         const cell = nums && nums.length
-          ? nums.map((n, ni) => '<span class="n' + (state.hits.has(si + ':' + key + ':' + ni) ? ' hit' : '') + '">' + n + '</span>').join('')
+          ? nums.map((n, ni) => '<span class="n' + (hits.has(si + ':' + key + ':' + ni) ? ' hit' : '') + '">' + n + '</span>').join('')
           : '<span class="wait">chờ</span>';
         html += '<td>' + cell + '</td>';
       });
@@ -114,7 +130,7 @@
 
   function renderPrizes() {
     const rows = ['A', 'B', 'AB', 'C', 'XC'].map((t) => {
-      const p = X.getPrize(state.region, t);
+      const p = X.getPrize('mn', t);
       return '<tr><td>' + t + ' · ' + esc(p.name) + '<br><span class="rule">' + esc(p.rule) + '</span></td><td class="amt">× ' + p.pay + '</td></tr>';
     });
     $('prizes').innerHTML = '<tbody>' + rows.join('') + '</tbody>';
@@ -123,7 +139,7 @@
   function renderAll() {
     renderSelectors();
     renderPrizes();
-    runCheck(false);
+    runCheck();
     renderBoard();
   }
 
@@ -135,38 +151,42 @@
     return n > 0 ? ' win' : n < 0 ? ' lose' : ' zero';
   }
 
-  function runCheck(userAction) {
-    const day = currentDay();
+  function runCheck() {
     const text = $('bets').value;
-    localStorage.setItem('xode.bets.' + state.region, text);
-    state.hits = new Set();
+    localStorage.setItem('loto.bets', text);
+    state.hits = {};
     const out = $('result');
-    if (!text.trim() || !day) { out.innerHTML = ''; return; }
+    if (!text.trim() || !state.dayId) { out.innerHTML = ''; return; }
 
     const parsed = X.parseBets(text);
-    const multi = X.REGIONS[state.region].multi;
-    const checkAll = $('all-stations').checked;
-    const plan = X.planBets(parsed.bets, day, state.region, checkAll, state.station);
-    const results = X.checkBets(plan.plans, day.stations);
+    const days = { mn: dayFor('mn'), mt: dayFor('mt'), mb: dayFor('mb') };
+    const plan = X.planBets(parsed.bets, days);
+    const results = X.checkBets(plan.plans);
     const errors = parsed.errors.concat(plan.errors);
 
     let win = 0;
     let cost = 0;
+    const byRegion = {};
     let html = '';
     for (const r of results) {
       win += r.win;
       cost += r.cost;
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k' + (r.bet.stations || r.stationNames.length > 1 ? ' · ' + esc(r.stationNames.join(', ')) : '') + '</small></span>' +
+      byRegion[r.region] = (byRegion[r.region] || 0) + r.total;
+      const where = LABEL[r.region] + (r.region === 'mb' ? '' : ' · ' + r.stationNames.join(', '));
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k · ' + esc(where) + '</small></span>' +
         '<span class="ticket-sum' + tone(r.total) + '">' + signed(r.total) + '</span></div>' +
-        '<div class="ticket-how">Xác ' + X.formatVnd(r.cost) + ' (' + esc(r.how.join('; ')) + ')' + (r.win ? ' · Trúng ' + X.formatVnd(r.win) : ' · Không trúng') + '</div>';
+        '<div class="ticket-how">Dòng ' + r.bet.line + ' · Xác ' + X.formatVnd(r.cost) + ' (' + esc(r.how.join('; ')) + ')' + (r.win ? ' · Trúng ' + X.formatVnd(r.win) : ' · Không trúng') + '</div>';
       if (r.stationWins.length) {
+        const day = days[r.region];
+        const set = state.hits[r.region] || (state.hits[r.region] = new Set());
         html += '<ul>';
         for (const sw of r.stationWins) {
           const si = day.stations.findIndex((s) => s.name === sw.station);
           for (const w of sw.wins) {
-            html += '<li><b>' + w.kind + '</b> ' + r.bet.amount + 'k × ' + X.PAY[w.kind] + ' = ' + X.formatVnd(w.amount) +
-              ' <span>(' + (multi ? esc(sw.station) + ', ' : '') + esc(w.key) + ' ' + esc(w.hit) + ')</span></li>';
-            (day.stations[si].board[w.key] || []).forEach((n, ni) => { if (n === w.hit) state.hits.add(si + ':' + w.key + ':' + ni); });
+            const pay = w.amount / (r.bet.amount * 1000);
+            html += '<li><b>' + w.kind + '</b> ' + r.bet.amount + 'k × ' + pay + ' = ' + X.formatVnd(w.amount) +
+              ' <span>(' + (r.region === 'mb' ? '' : esc(sw.station) + ', ') + esc(w.key) + ' ' + esc(w.hit) + ')</span></li>';
+            (day.stations[si].board[w.key] || []).forEach((n, ni) => { if (n === w.hit) set.add(si + ':' + w.key + ':' + ni); });
           }
         }
         html += '</ul>';
@@ -175,44 +195,30 @@
     }
 
     const net = win - cost;
-    const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[state.station] || {}).name) : 'Miền Bắc';
+    const split = REG.filter((r) => r in byRegion).map((r) => X.REGIONS[r].name + ' ' + signed(byRegion[r])).join(' · ');
     const head = results.length
       ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
-        '<div class="total-main"><span>' + results.length + ' con' + (results.some((r) => r.bet.stations) ? '' : ' · ' + esc(where)) + '</span><strong>' + signed(net) + '</strong></div>' +
+        '<div class="total-main"><span>' + results.length + ' con</span><strong>' + signed(net) + '</strong></div>' +
         '<div class="total-detail">Trúng ' + X.formatVnd(win) + ' − Xác ' + X.formatVnd(cost) + ' = ' + signed(net) + '</div>' +
+        '<div class="total-detail">' + esc(split) + '</div>' +
         '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4. Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
         '</div>'
       : '';
-    const awayTags = [...new Set(plan.away)];
-    const note = plan.away.length ? '<div class="note">' + plan.away.length + ' con ghi đài hoặc miền không có trong ngày đang xem (' + esc(awayTags.join(', ')) + '), chọn đúng ngày hoặc tab để dò.</div>' : '';
-    out.innerHTML = head + note + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
-    if (userAction) renderBoard();
+    out.innerHTML = head + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '') + html;
+    renderBoard();
   }
 
-  function switchRegion(region) {
-    state.region = region;
-    state.station = 0;
-    document.querySelectorAll('.regions button').forEach((b) => b.classList.toggle('on', b.dataset.region === region));
-    $('bets').value = localStorage.getItem('xode.bets.' + region) || '';
-    localStorage.setItem('xode.region', region);
-    const days = state.days[region];
-    state.dayId = days ? days[0].id : null;
-    if (days) renderAll(); else { $('result').innerHTML = ''; $('board').innerHTML = ''; }
-    load(region, !!days);
-  }
+  document.querySelectorAll('.regions button').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.region; localStorage.setItem('loto.view', state.view); renderBoard(); }));
+  $('day').addEventListener('change', (e) => { state.dayId = e.target.value; renderAll(); });
+  $('check').addEventListener('click', () => runCheck());
+  $('clear').addEventListener('click', () => { $('bets').value = ''; runCheck(); $('bets').focus(); });
+  $('bets').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runCheck(); });
+  $('refresh').addEventListener('click', loadAll);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) REG.filter(inDrawWindow).forEach((r) => load(r)); });
 
-  document.querySelectorAll('.regions button').forEach((b) => b.addEventListener('click', () => switchRegion(b.dataset.region)));
-  $('day').addEventListener('change', (e) => { state.dayId = e.target.value; state.station = 0; renderAll(); });
-  $('station').addEventListener('change', (e) => { state.station = +e.target.value; runCheck(true); });
-  $('all-stations').addEventListener('change', () => runCheck(true));
-  $('check').addEventListener('click', () => runCheck(true));
-  $('clear').addEventListener('click', () => { $('bets').value = ''; runCheck(true); $('bets').focus(); });
-  $('bets').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runCheck(true); });
-  $('refresh').addEventListener('click', () => load(state.region));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && inDrawWindow(state.region)) load(state.region, true); });
-
-  const saved = localStorage.getItem('xode.region');
-  const initial = X.REGIONS[saved] ? saved : (vnMinutes() >= 18 * 60 ? 'mb' : vnMinutes() >= 17 * 60 ? 'mt' : 'mn');
+  $('bets').value = localStorage.getItem('loto.bets') || localStorage.getItem('xode.bets.mn') || '';
+  const savedView = localStorage.getItem('loto.view');
+  state.view = X.REGIONS[savedView] ? savedView : (vnMinutes() >= 18 * 60 ? 'mb' : vnMinutes() >= 17 * 60 ? 'mt' : 'mn');
   schedule();
-  switchRegion(initial);
+  loadAll();
 })();

@@ -175,3 +175,4 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 5px; }
 .ticket-sum.win { color: #15803d; }
 .ticket-sum.lose { color: #dc2626; }
 .ticket-how { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.board-tabs { position: static; margin: 8px -14px 0; border-top: 1px solid var(--line); }

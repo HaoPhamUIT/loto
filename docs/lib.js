@@ -109,11 +109,14 @@
   const ALIAS = {
     tp: ['hochiminh', 'tphcm'], hcm: ['hochiminh', 'tphcm'], sg: ['hochiminh', 'tphcm'],
     dl: ['dalat', 'lamdong'], dalat: ['dalat', 'lamdong'], ld: ['lamdong', 'dalat'],
-    hue: ['thuathienhue', 'hue', 'thanhphohue'], tth: ['thuathienhue', 'thanhphohue'],
+    hue: ['thuathienhue', 'hue', 'thanhphohue'], tth: ['thuathienhue', 'thanhphohue', 'hue'],
     dng: ['danang'], dno: ['daknong'], dlk: ['daklak'], bdi: ['binhdinh'], bth: ['binhthuan'],
     qng: ['quangngai'], qna: ['quangnam'], qnm: ['quangnam'],
   };
-  const MAIN_MN = ['tiengiang', 'hochiminh', 'bentre', 'dongnai', 'tayninh', 'vinhlong', 'hochiminh'];
+  const MAIN = {
+    mn: ['tg', 'hcm', 'bt', 'dn', 'tn', 'vl', 'hcm'],
+    mt: ['kh', 'tth', 'dlk', 'dng', 'bdi', 'gl', 'dng'],
+  };
 
   function norm(s) {
     return String(s).replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -186,7 +189,7 @@
     flush();
   }
 
-  function resolveStations(selectors, stations, date) {
+  function resolveStations(selectors, stations, date, region) {
     const idx = new Set();
     const missing = [];
     const errors = [];
@@ -198,7 +201,8 @@
         if (+all[1] !== stations.length) errors.push(all[1] + ' đài nhưng ngày này có ' + stations.length + ' đài');
         else stations.forEach((_, i) => idx.add(i));
       } else if (phu) {
-        const main = stations.findIndex((st) => compact(st.name) === MAIN_MN[dow]);
+        const code = (MAIN[region] || [])[dow];
+        const main = code ? stations.findIndex((st) => stationMatches(code, st.name)) : -1;
         const others = stations.map((_, i) => i).filter((i) => i !== main);
         if (main < 0) errors.push(phu[1] + ' phụ: không xác định được đài chính');
         else if (others.length !== +phu[1]) errors.push(phu[1] + ' phụ nhưng ngày này có ' + others.length + ' đài phụ');
@@ -213,22 +217,34 @@
     return { idx: [...idx].sort((a, b) => a - b), missing, errors };
   }
 
-  function planBets(bets, day, region, checkAll, stationIdx) {
-    const here = region.toUpperCase();
-    const fallback = checkAll ? day.stations.map((_, i) => i) : [stationIdx];
+  function guessRegion(named, days) {
+    const has = (r, n) => days[r] && days[r].stations.some((st) => stationMatches(n, st.name));
+    return ['mn', 'mt'].find((r) => named.every((n) => has(r, n))) || ['mn', 'mt'].find((r) => named.some((n) => has(r, n))) || null;
+  }
+
+  function planBets(bets, days) {
     const plans = [];
-    const away = [];
     const errors = [];
     for (const bet of bets) {
-      if (bet.region && bet.region !== here) { away.push(bet.region); continue; }
-      if (!bet.stations) { plans.push({ bet, idx: fallback }); continue; }
-      const r = resolveStations(bet.stations, day.stations, day.date);
-      for (const e of r.errors) errors.push('Dòng ' + bet.line + ': ' + e);
-      if (!r.idx.length && !r.errors.length) { away.push(r.missing.join('+')); continue; }
-      if (r.idx.length && r.missing.length) errors.push('Dòng ' + bet.line + ': không có đài ' + r.missing.join(', ') + ' trong ngày này');
-      if (r.idx.length) plans.push({ bet, idx: r.idx });
+      const where = 'Dòng ' + bet.line + ': ';
+      const named = (bet.stations || []).filter((x) => x[0] !== '@');
+      let region = bet.region ? bet.region.toLowerCase() : null;
+      if (!region && named.length) {
+        region = guessRegion(named, days);
+        if (!region) { errors.push(where + 'không có đài ' + named.join(', ') + ' trong ngày này'); continue; }
+      }
+      if (!region && bet.stations) region = 'mn';
+      if (!region) { errors.push(where + 'chưa ghi đài hoặc miền'); continue; }
+      const day = days[region];
+      if (!day) { errors.push(where + 'chưa có kết quả ' + REGIONS[region].name + ' ngày này'); continue; }
+      if (region === 'mb') { plans.push({ bet, region, stations: day.stations }); continue; }
+      if (!bet.stations) { errors.push(where + 'chưa ghi đài ' + REGIONS[region].name); continue; }
+      const r = resolveStations(bet.stations, day.stations, day.date, region);
+      for (const e of r.errors) errors.push(where + e);
+      if (r.missing.length) errors.push(where + 'không có đài ' + r.missing.join(', ') + ' ở ' + REGIONS[region].name + ' ngày này');
+      if (r.idx.length) plans.push({ bet, region, stations: r.idx.map((i) => day.stations[i]) });
     }
-    return { plans, away, errors: [...new Set(errors)] };
+    return { plans, errors: [...new Set(errors)] };
   }
 
   function parseBets(text) {
@@ -295,10 +311,9 @@
     return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
   }
 
-  function checkBets(plans, stations) {
-    return plans.map(({ bet, idx }) => {
-      const list = idx.map((i) => stations[i]).filter(Boolean);
-      const r = { bet, stationNames: list.map((st) => st.name), stationWins: [], win: 0, cost: 0, how: [] };
+  function checkBets(plans) {
+    return plans.map(({ bet, region, stations: list }) => {
+      const r = { bet, region, stationNames: list.map((st) => st.name), stationWins: [], win: 0, cost: 0, how: [] };
       for (const st of list) {
         const c = betCost(bet, st.board);
         r.cost += c.cost;
