@@ -189,6 +189,26 @@
     flush();
   }
 
+  function matchNames(named, stations) {
+    const idx = [];
+    const missing = [];
+    const ambiguous = [];
+    for (let i = 0; i < named.length; i++) {
+      let done = false;
+      for (let j = Math.min(named.length - 1, i + 3); j > i && !done; j--) {
+        const joined = named.slice(i, j + 1).join('');
+        const hit = stations.findIndex((st) => compact(st.name) === joined || (ALIAS[joined] || []).includes(compact(st.name)));
+        if (hit >= 0) { idx.push(hit); i = j; done = true; }
+      }
+      if (done) continue;
+      const found = stations.map((st, k) => (stationMatches(named[i], st.name) ? k : -1)).filter((k) => k >= 0);
+      if (found.length === 1) idx.push(found[0]);
+      else if (found.length > 1) ambiguous.push(named[i]);
+      else missing.push(named[i]);
+    }
+    return { idx, missing, ambiguous };
+  }
+
   function resolveStations(selectors, stations, date, region) {
     const idx = new Set();
     const missing = [];
@@ -207,19 +227,18 @@
         if (main < 0) errors.push(phu[1] + ' phụ: không xác định được đài chính');
         else if (others.length !== +phu[1]) errors.push(phu[1] + ' phụ nhưng ngày này có ' + others.length + ' đài phụ');
         else others.forEach((i) => idx.add(i));
-      } else {
-        const found = stations.map((st, i) => (stationMatches(sel, st.name) ? i : -1)).filter((i) => i >= 0);
-        if (found.length === 1) idx.add(found[0]);
-        else if (found.length > 1) errors.push('"' + sel + '" trùng nhiều đài');
-        else missing.push(sel);
       }
     }
+    const m = matchNames(selectors.filter((x) => x[0] !== '@'), stations);
+    m.idx.forEach((i) => idx.add(i));
+    missing.push(...m.missing);
+    for (const t of m.ambiguous) errors.push('"' + t + '" trùng nhiều đài');
     return { idx: [...idx].sort((a, b) => a - b), missing, errors };
   }
 
   function guessRegion(named, days) {
-    const has = (r, n) => days[r] && days[r].stations.some((st) => stationMatches(n, st.name));
-    return ['mn', 'mt'].find((r) => named.every((n) => has(r, n))) || ['mn', 'mt'].find((r) => named.some((n) => has(r, n))) || null;
+    const score = (r) => (days[r] ? matchNames(named, days[r].stations) : { idx: [], missing: named });
+    return ['mn', 'mt'].find((r) => days[r] && !score(r).missing.length) || ['mn', 'mt'].find((r) => score(r).idx.length) || null;
   }
 
   function planBets(bets, days) {
