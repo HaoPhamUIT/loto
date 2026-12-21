@@ -20,8 +20,8 @@
 
   function getPrize(region, type) {
     const prizes = {
-      A: { name: 'Đầu', rule: 'Trùng số giải 8', pay: PAY.A },
-      B: { name: 'Đuôi', rule: 'Trùng 2 số cuối giải ĐB', pay: PAY.B },
+      A: { name: 'Đầu', rule: 'Trùng số giải 8 (MB: 4 số giải 7). 3 con: giải 7 (MB: 3 số giải 6), trúng × 600', pay: PAY.A },
+      B: { name: 'Đuôi', rule: 'Trùng 2 số cuối giải ĐB. 3 con: 3 số cuối ĐB, trúng × 600', pay: PAY.B },
       AB: { name: 'Đầu đuôi', rule: 'A và B, mỗi bên một lần tiền', pay: PAY.A },
       C: { name: 'Lô', rule: 'Trùng 2 số cuối mọi giải, mỗi lần ra tính một lần', pay: PAY.C },
       XC: { name: 'Xỉu chủ', rule: 'Trùng 3 số cuối giải ĐB', pay: PAY.XC },
@@ -171,8 +171,8 @@
         group = nums;
         afterAmount = true;
         for (const number of nums) {
-          const need = type === 'XC' ? 3 : 2;
-          if (number.length !== need) { err(number + ' ' + type + ' cần ' + need + ' chữ số'); continue; }
+          const ok = type === 'XC' ? number.length === 3 : type === 'C' ? number.length === 2 : number.length === 2 || number.length === 3;
+          if (!ok) { err(number + ' ' + type + ' cần ' + (type === 'XC' ? '3' : type === 'C' ? '2' : '2 hoặc 3') + ' chữ số'); continue; }
           bets.push({ number, type, amount: +amt, region, stations: scope, line: lineNo });
         }
         continue;
@@ -248,12 +248,17 @@
     return all;
   }
 
-  function headKey(board) {
+  function headKey(board, len) {
+    if (len === 3) return board.G8 ? 'G7' : 'G6';
     return board.G8 ? 'G8' : 'G7';
   }
 
-  function headCount(board) {
-    return (board[headKey(board)] || []).length || 1;
+  function headCount(board, len) {
+    return (board[headKey(board, len)] || []).length || 1;
+  }
+
+  function headPay(len) {
+    return len === 3 ? PAY.XC : PAY.A;
   }
 
   function checkBet(bet, board) {
@@ -262,11 +267,13 @@
     const wins = [];
     const add = (kind, key, hit, pay) => wins.push({ kind, key, hit, amount: money * pay });
     if (bet.type === 'A' || bet.type === 'AB') {
-      const key = headKey(board);
-      for (const n of board[key] || []) if (n.slice(-2) === bet.number) add('A', key, n, PAY.A);
+      const len = bet.number.length;
+      const key = headKey(board, len);
+      for (const n of board[key] || []) if (n.slice(-len) === bet.number) add('A', key, n, headPay(len));
     }
     if (bet.type === 'B' || bet.type === 'AB') {
-      if (db.slice(-2) === bet.number) add('B', 'DB', db, PAY.B);
+      const len = bet.number.length;
+      if (db.slice(-len) === bet.number) add('B', 'DB', db, len === 3 ? PAY.XC : PAY.B);
     }
     if (bet.type === 'C') {
       for (const item of getAllNumbers(board)) if (item.num.slice(-2) === bet.number) add('C', item.key, item.num, PAY.C);
@@ -279,10 +286,12 @@
 
   function betCost(bet, board) {
     const money = bet.amount * UNIT;
-    const a = headCount(board);
+    const len = bet.number.length;
+    const a = headCount(board, len);
+    const g = 'giải ' + headKey(board, len).slice(1);
     if (bet.type === 'C') return { cost: money * LO_RATE, how: bet.amount + 'k × ' + LO_RATE };
-    if (bet.type === 'A') return { cost: money * a * RATE, how: a > 1 ? bet.amount + 'k × ' + a + ' số giải 7 × ' + RATE : bet.amount + 'k × ' + RATE };
-    if (bet.type === 'AB') return { cost: money * (a + 1) * RATE, how: a > 1 ? bet.amount + 'k × (' + a + ' số giải 7 + 1 ĐB) × ' + RATE : bet.amount + 'k × 2 bên × ' + RATE };
+    if (bet.type === 'A') return { cost: money * a * RATE, how: a > 1 ? bet.amount + 'k × ' + a + ' số ' + g + ' × ' + RATE : bet.amount + 'k × ' + RATE };
+    if (bet.type === 'AB') return { cost: money * (a + 1) * RATE, how: a > 1 ? bet.amount + 'k × (' + a + ' số ' + g + ' + 1 ĐB) × ' + RATE : bet.amount + 'k × 2 bên × ' + RATE };
     return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
   }
 
