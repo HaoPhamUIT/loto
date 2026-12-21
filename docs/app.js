@@ -144,12 +144,11 @@
     if (!text.trim() || !day) { out.innerHTML = ''; return; }
 
     const parsed = X.parseBets(text);
-    const here = state.region.toUpperCase();
-    const bets = parsed.bets.filter((b) => !b.region || b.region === here);
-    const elsewhere = parsed.bets.length - bets.length;
     const multi = X.REGIONS[state.region].multi;
     const checkAll = $('all-stations').checked;
-    const results = X.checkBets(bets, day.stations, state.region, checkAll, state.station);
+    const plan = X.planBets(parsed.bets, day, state.region, checkAll, state.station);
+    const results = X.checkBets(plan.plans, day.stations);
+    const errors = parsed.errors.concat(plan.errors);
 
     let win = 0;
     let cost = 0;
@@ -157,7 +156,7 @@
     for (const r of results) {
       win += r.win;
       cost += r.cost;
-      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k</small></span>' +
+      html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k' + (r.bet.stations || r.stationNames.length > 1 ? ' · ' + esc(r.stationNames.join(', ')) : '') + '</small></span>' +
         '<span class="ticket-sum' + tone(r.total) + '">' + signed(r.total) + '</span></div>' +
         '<div class="ticket-how">Xác ' + X.formatVnd(r.cost) + ' (' + esc(r.how.join('; ')) + ')' + (r.win ? ' · Trúng ' + X.formatVnd(r.win) : ' · Không trúng') + '</div>';
       if (r.stationWins.length) {
@@ -179,13 +178,14 @@
     const where = multi ? (checkAll ? 'tất cả ' + day.stations.length + ' đài' : 'đài ' + (day.stations[state.station] || {}).name) : 'Miền Bắc';
     const head = results.length
       ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
-        '<div class="total-main"><span>' + results.length + ' con · ' + esc(where) + '</span><strong>' + signed(net) + '</strong></div>' +
+        '<div class="total-main"><span>' + results.length + ' con' + (results.some((r) => r.bet.stations) ? '' : ' · ' + esc(where)) + '</span><strong>' + signed(net) + '</strong></div>' +
         '<div class="total-detail">Trúng ' + X.formatVnd(win) + ' − Xác ' + X.formatVnd(cost) + ' = ' + signed(net) + '</div>' +
         '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4. Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
         '</div>'
       : '';
-    const note = elsewhere ? '<div class="note">' + elsewhere + ' con ghi miền khác, chuyển tab để dò.</div>' : '';
-    out.innerHTML = head + note + html + (parsed.errors.length ? '<div class="errors">' + parsed.errors.map(esc).join('<br>') + '</div>' : '');
+    const awayTags = [...new Set(plan.away)];
+    const note = plan.away.length ? '<div class="note">' + plan.away.length + ' con ghi đài hoặc miền không có trong ngày đang xem (' + esc(awayTags.join(', ')) + '), chọn đúng ngày hoặc tab để dò.</div>' : '';
+    out.innerHTML = head + note + html + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '');
     if (userAction) renderBoard();
   }
 

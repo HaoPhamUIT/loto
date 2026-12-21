@@ -105,28 +105,130 @@
     return days;
   }
 
-  function parseLine(line, lineNo, bets, errors) {
+  const TYPE_WORDS = { a: 'A', b: 'B', ab: 'AB', c: 'C', lo: 'C', xc: 'XC' };
+  const ALIAS = {
+    tp: ['hochiminh', 'tphcm'], hcm: ['hochiminh', 'tphcm'], sg: ['hochiminh', 'tphcm'],
+    dl: ['dalat', 'lamdong'], dalat: ['dalat', 'lamdong'], ld: ['lamdong', 'dalat'],
+    hue: ['thuathienhue', 'hue', 'thanhphohue'], tth: ['thuathienhue', 'thanhphohue'],
+    dng: ['danang'], dno: ['daknong'], dlk: ['daklak'], bdi: ['binhdinh'], bth: ['binhthuan'],
+    qng: ['quangngai'], qna: ['quangnam'], qnm: ['quangnam'],
+  };
+  const MAIN_MN = ['tiengiang', 'hochiminh', 'bentre', 'dongnai', 'tayninh', 'vinhlong', 'hochiminh'];
+
+  function norm(s) {
+    return String(s).replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  function compact(name) {
+    return norm(name).replace(/[^a-z]/g, '');
+  }
+
+  function initials(name) {
+    return norm(name).split(/[^a-z]+/).filter(Boolean).map((w) => w[0]).join('');
+  }
+
+  function stationMatches(tok, name) {
+    const c = compact(name);
+    return initials(name) === tok || c === tok || (tok.length >= 4 && c.startsWith(tok)) || (ALIAS[tok] || []).includes(c);
+  }
+
+  function parseLine(raw, lineNo, bets, errors) {
+    const s = norm(raw)
+      .replace(/(^|[^\d])(\d)\s*(?:dai|d)(?![a-z])/g, '$1 @all$2 ')
+      .replace(/(^|[^\d])(\d)\s*phu(?![a-z])/g, '$1 @phu$2 ');
+    const tokens = s.match(/@[a-z]+\d|\d+|[a-z]+/g) || [];
     let region = null;
-    const body = line.replace(/\b(MN|MT|MB)\b/gi, (m) => { region = m.toUpperCase(); return ' '; });
-    const tokens = body.match(/\d+|[a-zA-Z]+/g) || [];
+    for (const t of tokens) if (/^(mn|mt|mb)$/.test(t)) region = t.toUpperCase();
+    const err = (m) => errors.push('Dòng ' + lineNo + ': ' + m);
+    let scope = null;
+    let collecting = false;
     let pending = [];
+    let group = [];
+    let afterAmount = false;
+    const flush = () => {
+      if (pending.length) err(pending.join(', ') + ' thiếu loại và tiền');
+      pending = [];
+    };
     for (let i = 0; i < tokens.length; i++) {
       const tok = tokens[i];
-      if (/^\d+$/.test(tok)) { pending.push(tok); continue; }
-      const type = tok.toUpperCase();
-      if (!TYPES.includes(type)) { errors.push('Dòng ' + lineNo + ': không hiểu "' + tok + '"'); pending = []; continue; }
-      const amt = tokens[i + 1];
-      if (!amt || !/^\d+$/.test(amt)) { errors.push('Dòng ' + lineNo + ': ' + tok + ' thiếu tiền'); pending = []; continue; }
-      i++;
-      if (!pending.length) { errors.push('Dòng ' + lineNo + ': ' + tok + amt + ' thiếu số'); continue; }
-      for (const number of pending) {
-        const need = type === 'XC' ? 3 : 2;
-        if (number.length !== need) { errors.push('Dòng ' + lineNo + ': ' + number + ' ' + type + ' cần ' + need + ' chữ số'); continue; }
-        bets.push({ number, type, amount: +amt, region, line: lineNo });
+      if (/^(mn|mt|mb)$/.test(tok)) continue;
+      if (/^\d+$/.test(tok)) {
+        if (afterAmount) { group = []; afterAmount = false; }
+        collecting = false;
+        pending.push(tok);
+        continue;
       }
-      pending = [];
+      const type = TYPE_WORDS[tok];
+      if (type) {
+        collecting = false;
+        const amt = tokens[i + 1];
+        if (!amt || !/^\d+$/.test(amt)) { err(tok.toUpperCase() + ' thiếu tiền'); pending = []; afterAmount = false; continue; }
+        i++;
+        let nums;
+        if (pending.length) { nums = pending; pending = []; }
+        else if (afterAmount && group.length) nums = group;
+        else { err(tok.toUpperCase() + amt + ' thiếu số'); continue; }
+        group = nums;
+        afterAmount = true;
+        for (const number of nums) {
+          const need = type === 'XC' ? 3 : 2;
+          if (number.length !== need) { err(number + ' ' + type + ' cần ' + need + ' chữ số'); continue; }
+          bets.push({ number, type, amount: +amt, region, stations: scope, line: lineNo });
+        }
+        continue;
+      }
+      flush();
+      afterAmount = false;
+      group = [];
+      if (!collecting) { scope = []; collecting = true; }
+      scope.push(tok);
     }
-    if (pending.length) errors.push('Dòng ' + lineNo + ': ' + pending.join(', ') + ' thiếu loại và tiền');
+    flush();
+  }
+
+  function resolveStations(selectors, stations, date) {
+    const idx = new Set();
+    const missing = [];
+    const errors = [];
+    const dow = date ? new Date(date.y, date.m - 1, date.d).getDay() : -1;
+    for (const sel of selectors) {
+      const all = sel.match(/^@all(\d)$/);
+      const phu = sel.match(/^@phu(\d)$/);
+      if (all) {
+        if (+all[1] !== stations.length) errors.push(all[1] + ' đài nhưng ngày này có ' + stations.length + ' đài');
+        else stations.forEach((_, i) => idx.add(i));
+      } else if (phu) {
+        const main = stations.findIndex((st) => compact(st.name) === MAIN_MN[dow]);
+        const others = stations.map((_, i) => i).filter((i) => i !== main);
+        if (main < 0) errors.push(phu[1] + ' phụ: không xác định được đài chính');
+        else if (others.length !== +phu[1]) errors.push(phu[1] + ' phụ nhưng ngày này có ' + others.length + ' đài phụ');
+        else others.forEach((i) => idx.add(i));
+      } else {
+        const found = stations.map((st, i) => (stationMatches(sel, st.name) ? i : -1)).filter((i) => i >= 0);
+        if (found.length === 1) idx.add(found[0]);
+        else if (found.length > 1) errors.push('"' + sel + '" trùng nhiều đài');
+        else missing.push(sel);
+      }
+    }
+    return { idx: [...idx].sort((a, b) => a - b), missing, errors };
+  }
+
+  function planBets(bets, day, region, checkAll, stationIdx) {
+    const here = region.toUpperCase();
+    const fallback = checkAll ? day.stations.map((_, i) => i) : [stationIdx];
+    const plans = [];
+    const away = [];
+    const errors = [];
+    for (const bet of bets) {
+      if (bet.region && bet.region !== here) { away.push(bet.region); continue; }
+      if (!bet.stations) { plans.push({ bet, idx: fallback }); continue; }
+      const r = resolveStations(bet.stations, day.stations, day.date);
+      for (const e of r.errors) errors.push('Dòng ' + bet.line + ': ' + e);
+      if (!r.idx.length && !r.errors.length) { away.push(r.missing.join('+')); continue; }
+      if (r.idx.length && r.missing.length) errors.push('Dòng ' + bet.line + ': không có đài ' + r.missing.join(', ') + ' trong ngày này');
+      if (r.idx.length) plans.push({ bet, idx: r.idx });
+    }
+    return { plans, away, errors: [...new Set(errors)] };
   }
 
   function parseBets(text) {
@@ -184,10 +286,10 @@
     return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
   }
 
-  function checkBets(bets, stations, region, checkAll, stationIdx) {
-    const list = checkAll ? stations : [stations[stationIdx]].filter(Boolean);
-    return bets.map((bet) => {
-      const r = { bet, stationWins: [], win: 0, cost: 0, how: [] };
+  function checkBets(plans, stations) {
+    return plans.map(({ bet, idx }) => {
+      const list = idx.map((i) => stations[i]).filter(Boolean);
+      const r = { bet, stationNames: list.map((st) => st.name), stationWins: [], win: 0, cost: 0, how: [] };
       for (const st of list) {
         const c = betCost(bet, st.board);
         r.cost += c.cost;
@@ -207,7 +309,7 @@
     return Math.round(n).toLocaleString('vi-VN') + ' đ';
   }
 
-  const api = { REGIONS, getPrize, TYPES, RATE, PAY, betCost, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
+  const api = { planBets, resolveStations, REGIONS, getPrize, TYPES, RATE, PAY, betCost, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Loto = api;
 })(typeof window !== 'undefined' ? window : globalThis);
