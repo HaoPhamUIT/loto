@@ -12,6 +12,8 @@
   const UNIT = 1000;
   const RATE = 0.7;
   const LO_RATE = 14.4;
+  const LO_RATE_MB = 21.6;
+  const RATE3 = 0.72;
   const PAY = { A: 70, B: 70, C: 80, XC: 600 };
 
   function prizeCount(board) {
@@ -324,11 +326,14 @@
     const len = bet.number.length;
     const a = headCount(board, len);
     const g = 'giải ' + headKey(board, len).slice(1);
-    if (bet.type === 'C') return { cost: money * LO_RATE, how: bet.amount + 'k × ' + LO_RATE };
-    if (bet.type === 'A') return { cost: money * a * RATE, how: a > 1 ? bet.amount + 'k × ' + a + ' số ' + g + ' × ' + RATE : bet.amount + 'k × ' + RATE };
-    if (bet.type === 'AB') return { cost: money * (a + 1) * RATE, how: a > 1 ? bet.amount + 'k × (' + a + ' số ' + g + ' + 1 ĐB) × ' + RATE : bet.amount + 'k × 2 bên × ' + RATE };
-    return { cost: money * RATE, how: bet.amount + 'k × ' + RATE };
+    const lo = board.G8 ? LO_RATE : LO_RATE_MB;
+    const k = len === 3 ? RATE3 : RATE;
+    if (bet.type === 'C') return { cost: money * lo, how: bet.amount + 'k × ' + lo };
+    if (bet.type === 'A') return { cost: money * a * k, how: a > 1 ? bet.amount + 'k × ' + a + ' số ' + g + ' × ' + k : bet.amount + 'k × ' + k };
+    if (bet.type === 'AB') return { cost: money * (a + 1) * k, how: a > 1 ? bet.amount + 'k × (' + a + ' số ' + g + ' + 1 ĐB) × ' + k : bet.amount + 'k × 2 bên × ' + k };
+    return { cost: money * k, how: bet.amount + 'k × ' + k };
   }
+
 
   function checkBets(plans) {
     return plans.map(({ bet, region, stations: list }) => {
