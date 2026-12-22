@@ -8,7 +8,7 @@
 
   const REG = ['mn', 'mt', 'mb'];
   const LABEL = { mn: 'MN', mt: 'MT', mb: 'MB' };
-  const state = { view: 'mn', days: {}, dayId: null, hits: {}, timer: null, loading: {}, failed: {} };
+  const state = { view: 'mn', days: {}, dayId: null, picked: false, lastLoad: 0, hits: {}, timer: null, loading: {}, failed: {} };
 
   function setStatus(text, err) {
     const el = $('status');
@@ -27,7 +27,7 @@
     try {
       const proxy = 'https://corsproxy.io/?key=f0816d11&url=';
       const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
-      const res = await fetch(proxy + encodeURIComponent(feedUrl), { cache: 'no-store' });
+      const res = await fetch(proxy + encodeURIComponent(feedUrl + '?t=' + Date.now()), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const days = X.parseFeed(await res.text(), region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
@@ -43,13 +43,14 @@
   }
 
   function loadAll() {
+    state.lastLoad = Date.now();
     setStatus('Đang tải kết quả…');
     REG.forEach((r) => load(r));
   }
 
   function afterLoad() {
     const ids = dayIds();
-    if (ids.length && !ids.includes(state.dayId)) state.dayId = ids[0];
+    if (ids.length && (!state.picked || !ids.includes(state.dayId))) { state.dayId = ids[0]; state.picked = false; }
     renderAll();
     const failed = Object.entries(state.failed);
     if (failed.length) {
@@ -77,7 +78,9 @@
   function schedule() {
     clearInterval(state.timer);
     state.timer = setInterval(() => {
-      if (!document.hidden) REG.filter(inDrawWindow).forEach((r) => load(r));
+      if (document.hidden) return;
+      if (Date.now() - state.lastLoad > 5 * 60000) loadAll();
+      else REG.filter(inDrawWindow).forEach((r) => load(r));
     }, 30000);
   }
 
@@ -209,12 +212,16 @@
   }
 
   document.querySelectorAll('.regions button').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.region; localStorage.setItem('loto.view', state.view); renderBoard(); }));
-  $('day').addEventListener('change', (e) => { state.dayId = e.target.value; renderAll(); });
+  $('day').addEventListener('change', (e) => { state.dayId = e.target.value; state.picked = e.target.selectedIndex > 0; renderAll(); });
   $('check').addEventListener('click', () => runCheck());
   $('clear').addEventListener('click', () => { $('bets').value = ''; runCheck(); $('bets').focus(); });
   $('bets').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runCheck(); });
   $('refresh').addEventListener('click', loadAll);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) REG.filter(inDrawWindow).forEach((r) => load(r)); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (Date.now() - state.lastLoad > 60000) loadAll();
+    else REG.filter(inDrawWindow).forEach((r) => load(r));
+  });
 
   $('bets').value = localStorage.getItem('loto.bets') || localStorage.getItem('xode.bets.mn') || '';
   const savedView = localStorage.getItem('loto.view');
