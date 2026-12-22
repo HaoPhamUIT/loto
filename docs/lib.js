@@ -13,7 +13,6 @@
   const RATE = 0.7;
   const LO_RATE = 14.4;
   const LO_RATE_MB = 21.6;
-  const RATE3 = 0.72;
   const LO3_RATE = 11.5;
   const PAY_LO3 = 620;
   const PAY = { A: 70, B: 70, C: 80, XC: 600 };
@@ -262,6 +261,7 @@
         for (const rg of bet.regions.map((x) => x.toLowerCase())) {
           const d = days[rg];
           if (!d) errors.push(where + 'chưa có kết quả ' + REGIONS[rg].name + ' ngày này');
+          else if (rg === 'mb' && bet.type === 'C' && bet.number.length === 3) errors.push(where + bet.number + ': Miền Bắc không nhận lô 3 con');
           else plans.push({ bet, region: rg, stations: d.stations });
         }
         continue;
@@ -270,6 +270,7 @@
       if (!region) { errors.push(where + 'chưa ghi đài hoặc miền'); continue; }
       const day = days[region];
       if (!day) { errors.push(where + 'chưa có kết quả ' + REGIONS[region].name + ' ngày này'); continue; }
+      if (region === 'mb' && bet.type === 'C' && bet.number.length === 3) { errors.push(where + bet.number + ': Miền Bắc không nhận lô 3 con'); continue; }
       if (region === 'mb') { plans.push({ bet, region, stations: day.stations }); continue; }
       if (!bet.stations) { errors.push(where + 'chưa ghi đài ' + REGIONS[region].name); continue; }
       const r = resolveStations(bet.stations, day.stations, day.date, region);
@@ -340,7 +341,7 @@
     const a = headCount(board, len);
     const g = 'giải ' + headKey(board, len).slice(1);
     const lo = board.G8 ? LO_RATE : LO_RATE_MB;
-    const k = len === 3 && !board.G8 ? RATE3 : RATE;
+    const k = RATE;
     if (bet.type === 'C' && len === 3) return { cost: money * LO3_RATE, how: bet.amount + 'k × ' + LO3_RATE + ' (lô 3 con)' };
     if (bet.type === 'C') return { cost: money * lo, how: bet.amount + 'k × ' + lo };
     if (bet.type === 'A') return { cost: money * a * k, how: a > 1 ? bet.amount + 'k × ' + a + ' số ' + g + ' × ' + k : bet.amount + 'k × ' + k };
