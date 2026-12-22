@@ -201,7 +201,7 @@
         '<div class="total-main"><span>' + results.length + ' con</span><strong>' + signed(net) + '</strong></div>' +
         '<div class="total-detail">Xác ' + X.formatVnd(cost) + ' − Trúng ' + X.formatVnd(win) + ' = ' + signed(net) + '</div>' +
         '<div class="total-detail">' + esc(split) + '</div>' +
-        '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4 (MB × 21,6); 3 con × 0,72. Tổng = xác − trúng. Dương: mình lời; âm: mình lỗ.</div>' +
+        '<div class="total-breakdown">Xác: A, B = cược × 0,7; lô × 14,4 (MB × 21,6); lô 3 con × 11,5. Tổng = xác − trúng. Dương: mình lời; âm: mình lỗ.</div>' +
         '</div>'
       : '';
     out.innerHTML = head + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '') + html;
