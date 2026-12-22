@@ -171,10 +171,10 @@
     for (const r of results) {
       win += r.win;
       cost += r.cost;
-      byRegion[r.region] = (byRegion[r.region] || 0) + r.total;
+      byRegion[r.region] = (byRegion[r.region] || 0) - r.total;
       const where = LABEL[r.region] + (r.region === 'mb' ? '' : ' · ' + r.stationNames.join(', '));
       html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k · ' + esc(where) + '</small></span>' +
-        '<span class="ticket-sum' + tone(r.total) + '">' + signed(r.total) + '</span></div>' +
+        '<span class="ticket-sum' + tone(-r.total) + '">' + signed(-r.total) + '</span></div>' +
         '<div class="ticket-how">Dòng ' + r.bet.line + ' · Xác ' + X.formatVnd(r.cost) + ' (' + esc(r.how.join('; ')) + ')' + (r.win ? ' · Trúng ' + X.formatVnd(r.win) : ' · Không trúng') + '</div>';
       if (r.stationWins.length) {
         const day = days[r.region];
@@ -194,14 +194,14 @@
       html += '</div>';
     }
 
-    const net = win - cost;
+    const net = cost - win;
     const split = REG.filter((r) => r in byRegion).map((r) => X.REGIONS[r].name + ' ' + signed(byRegion[r])).join(' · ');
     const head = results.length
       ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
         '<div class="total-main"><span>' + results.length + ' con</span><strong>' + signed(net) + '</strong></div>' +
-        '<div class="total-detail">Trúng ' + X.formatVnd(win) + ' − Xác ' + X.formatVnd(cost) + ' = ' + signed(net) + '</div>' +
+        '<div class="total-detail">Xác ' + X.formatVnd(cost) + ' − Trúng ' + X.formatVnd(win) + ' = ' + signed(net) + '</div>' +
         '<div class="total-detail">' + esc(split) + '</div>' +
-        '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4 (MB × 21,6); 3 con × 0,72. Dương: tiền trúng lớn hơn tiền xác; âm: ngược lại.</div>' +
+        '<div class="total-breakdown">Xác: A, B = tiền cược × 0,7; lô = tiền cược × 14,4 (MB × 21,6); 3 con × 0,72. Tổng = xác − trúng. Dương: mình lời; âm: mình lỗ.</div>' +
         '</div>'
       : '';
     out.innerHTML = head + (errors.length ? '<div class="errors">' + errors.map(esc).join('<br>') + '</div>' : '') + html;
