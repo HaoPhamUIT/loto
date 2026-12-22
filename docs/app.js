@@ -30,28 +30,38 @@
     return text;
   }
 
+  const SOURCES = [
+    { id: 'daiphat', url: (r) => 'https://xosodaiphat.com/ket-qua-xo-so-' + X.REGIONS[r].feed + '.rss', parse: X.parseFeedDaiPhat },
+    { id: 'xskt', url: (r) => 'https://xskt.com.vn/rss-feed/' + X.REGIONS[r].feed + '.rss', parse: X.parseFeed },
+  ];
+
+  async function loadSource(src, region, bucket) {
+    const url = src.url(region);
+    const key = 'loto.feed.' + src.id + '.' + region;
+    try {
+      const text = await fetchFeed(url + '?t=' + bucket);
+      localStorage.setItem(key, text);
+      return { days: src.parse(text, region), fresh: true };
+    } catch (e) {
+      let text = null;
+      try { text = await fetchFeed(url); } catch (e2) { text = localStorage.getItem(key); }
+      if (!text) return { days: [], fresh: false, error: e.message };
+      return { days: src.parse(text, region), fresh: false };
+    }
+  }
+
   async function load(region) {
     if (state.loading[region]) return;
     state.loading[region] = true;
     $('refresh').classList.add('spin');
-    const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
     const bucket = Math.floor(Date.now() / (inDrawWindow(region) ? 30000 : 120000));
-    const key = 'loto.feed.' + region;
     try {
-      let text;
-      let stale = false;
-      try {
-        text = await fetchFeed(feedUrl + '?t=' + bucket);
-        localStorage.setItem(key, text);
-      } catch (e) {
-        stale = true;
-        try { text = await fetchFeed(feedUrl); } catch (e2) { text = localStorage.getItem(key); }
-        if (!text) throw e;
-      }
-      const days = X.parseFeed(text, region);
-      if (!days.length) throw new Error('nguồn không có dữ liệu');
+      const got = await Promise.all(SOURCES.map((src) => loadSource(src, region, bucket)));
+      const days = X.mergeDays(got.map((g) => g.days));
+      if (!days.length) throw new Error(got.map((g) => g.error).filter(Boolean)[0] || 'nguồn không có dữ liệu');
       state.days[region] = days;
-      if (stale) state.failed[region] = 'đang dùng bản cũ, sẽ tự thử lại'; else delete state.failed[region];
+      if (got.some((g) => g.fresh)) delete state.failed[region];
+      else state.failed[region] = 'đang dùng bản cũ, sẽ tự thử lại';
     } catch (e) {
       state.failed[region] = e.message;
     } finally {

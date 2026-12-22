@@ -108,6 +108,60 @@
     return days;
   }
 
+  const WEEKDAY = { 'chu nhat': 'Chủ Nhật', 'cn': 'Chủ Nhật', 'thu 2': 'Thứ Hai', 'thu 3': 'Thứ Ba', 'thu 4': 'Thứ Tư', 'thu 5': 'Thứ Năm', 'thu 6': 'Thứ Sáu', 'thu 7': 'Thứ Bảy' };
+
+  function parseBoardInline(text) {
+    const board = {};
+    const re = /(G\.?\s*(\d)|ĐB\d?|DB\d?)\s*:\s*([\d\s-]*)/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const key = m[2] ? 'G' + m[2] : 'DB';
+      const nums = m[3].split('-').map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+      if (nums.length) board[key] = nums;
+    }
+    return board;
+  }
+
+  function parseFeedDaiPhat(xml, region) {
+    const multi = REGIONS[region].multi;
+    const days = [];
+    const re = /<item>([\s\S]*?)<\/item>/g;
+    let m;
+    while ((m = re.exec(xml))) {
+      const item = m[1];
+      const dm = (tag(item, 'pubDate') + ' ' + tag(item, 'link')).match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+      if (!dm) continue;
+      const date = { d: +dm[1], m: +dm[2], y: +dm[3] };
+      const wd = (tag(item, 'title').match(/\(([^)]+)\)/) || [])[1] || '';
+      const desc = tag(item, 'description');
+      const stations = [];
+      if (multi) {
+        const parts = desc.split(/\[([^\]]+)\]/);
+        for (let i = 1; i < parts.length; i += 2) stations.push({ name: parts[i].trim(), board: parseBoardInline(parts[i + 1]) });
+      } else {
+        stations.push({ name: 'Miền Bắc', board: parseBoardInline(desc) });
+      }
+      days.push({
+        date,
+        id: date.y + '-' + String(date.m).padStart(2, '0') + '-' + String(date.d).padStart(2, '0'),
+        weekday: WEEKDAY[norm(wd).trim()] || wd,
+        link: tag(item, 'link'),
+        stations,
+      });
+    }
+    return days;
+  }
+
+  function dayFill(day) {
+    return day.stations.reduce((s, st) => s + prizeCount(st.board), 0);
+  }
+
+  function mergeDays(lists) {
+    const by = {};
+    for (const list of lists) for (const d of list || []) if (!by[d.id] || dayFill(d) > dayFill(by[d.id])) by[d.id] = d;
+    return Object.values(by).sort((a, b) => (a.id < b.id ? 1 : -1));
+  }
+
   const TYPE_WORDS = { a: 'A', b: 'B', ab: 'AB', c: 'C', lo: 'C', xc: 'XC' };
   const ALIAS = {
     tp: ['hochiminh', 'tphcm'], hcm: ['hochiminh', 'tphcm'], sg: ['hochiminh', 'tphcm'],
@@ -372,7 +426,7 @@
     return Math.round(n).toLocaleString('vi-VN') + ' đ';
   }
 
-  const api = { planBets, resolveStations, REGIONS, getPrize, TYPES, RATE, PAY, betCost, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
+  const api = { parseFeedDaiPhat, mergeDays, planBets, resolveStations, REGIONS, getPrize, TYPES, RATE, PAY, betCost, PRIZE_ORDER, PRIZE_LABEL, parseFeed, parseBoard, parseBets, checkBet, checkBets, getAllNumbers, formatVnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Loto = api;
 })(typeof window !== 'undefined' ? window : globalThis);
