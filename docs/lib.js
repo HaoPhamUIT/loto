@@ -145,8 +145,9 @@
       .replace(/(^|[^\d])(\d)\s*phu(?![a-z])/g, '$1 @phu$2 ')
       .replace(/(\d)\s*(?:k|n|ngan|nghin)(?![a-z])/g, '$1 ');
     const tokens = s.match(/@[a-z]+\d|\d+|[a-z]+/g) || [];
-    let region = null;
-    for (const t of tokens) if (/^(mn|mt|mb)$/.test(t)) region = t.toUpperCase();
+    const regions = [];
+    for (const t of tokens) if (/^(mn|mt|mb)$/.test(t) && !regions.includes(t.toUpperCase())) regions.push(t.toUpperCase());
+    const region = regions[0] || null;
     const err = (m) => errors.push('Dòng ' + lineNo + ': ' + m);
     let scope = null;
     let collecting = false;
@@ -181,7 +182,7 @@
         for (const number of nums) {
           const ok = type === 'XC' ? number.length === 3 : number.length === 2 || number.length === 3;
           if (!ok) { err(number + ' ' + type + ' cần ' + (type === 'XC' ? '3' : '2 hoặc 3') + ' chữ số'); continue; }
-          bets.push({ number, type, amount: +amt, region, stations: scope, line: lineNo });
+          bets.push({ number, type, amount: +amt, region, regions, stations: scope, line: lineNo });
         }
         continue;
       }
@@ -256,6 +257,14 @@
       if (!region && named.length) {
         region = guessRegion(named, days);
         if (!region) { errors.push(where + 'không có đài ' + named.join(', ') + ' trong ngày này'); continue; }
+      }
+      if (!bet.stations && bet.regions && bet.regions.length) {
+        for (const rg of bet.regions.map((x) => x.toLowerCase())) {
+          const d = days[rg];
+          if (!d) errors.push(where + 'chưa có kết quả ' + REGIONS[rg].name + ' ngày này');
+          else plans.push({ bet, region: rg, stations: d.stations });
+        }
+        continue;
       }
       if (!region && bet.stations) region = 'mn';
       if (!region) { errors.push(where + 'chưa ghi đài hoặc miền'); continue; }
