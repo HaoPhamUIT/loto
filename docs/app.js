@@ -20,19 +20,38 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  const PROXY = 'https://corsproxy.io/?key=f0816d11&url=';
+
+  async function fetchFeed(url) {
+    const res = await fetch(PROXY + encodeURIComponent(url), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (!/<item>/.test(text)) throw new Error('nguồn không có dữ liệu');
+    return text;
+  }
+
   async function load(region) {
     if (state.loading[region]) return;
     state.loading[region] = true;
     $('refresh').classList.add('spin');
+    const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
+    const bucket = Math.floor(Date.now() / (inDrawWindow(region) ? 30000 : 120000));
+    const key = 'loto.feed.' + region;
     try {
-      const proxy = 'https://corsproxy.io/?key=f0816d11&url=';
-      const feedUrl = 'https://xskt.com.vn/rss-feed/' + X.REGIONS[region].feed + '.rss';
-      const res = await fetch(proxy + encodeURIComponent(feedUrl + '?t=' + Date.now()), { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const days = X.parseFeed(await res.text(), region);
+      let text;
+      let stale = false;
+      try {
+        text = await fetchFeed(feedUrl + '?t=' + bucket);
+        localStorage.setItem(key, text);
+      } catch (e) {
+        stale = true;
+        try { text = await fetchFeed(feedUrl); } catch (e2) { text = localStorage.getItem(key); }
+        if (!text) throw e;
+      }
+      const days = X.parseFeed(text, region);
       if (!days.length) throw new Error('nguồn không có dữ liệu');
       state.days[region] = days;
-      delete state.failed[region];
+      if (stale) state.failed[region] = 'đang dùng bản cũ, sẽ tự thử lại'; else delete state.failed[region];
     } catch (e) {
       state.failed[region] = e.message;
     } finally {
@@ -54,7 +73,7 @@
     renderAll();
     const failed = Object.entries(state.failed);
     if (failed.length) {
-      setStatus('Không tải được ' + failed.map(([r, m]) => X.REGIONS[r].name + ' (' + m + ')').join(', ') + '. Bấm ↻ để thử lại.', true);
+      setStatus('Chưa lấy được bản mới ' + failed.map(([r, m]) => X.REGIONS[r].name + ' (' + m + ')').join(', ') + '. Trang tự thử lại sau 1 phút, hoặc bấm ↻.', true);
     } else if (!Object.values(state.loading).some(Boolean)) {
       const t = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
       const live = REG.filter(inDrawWindow).map((r) => X.REGIONS[r].name);
@@ -80,7 +99,7 @@
     state.timer = setInterval(() => {
       if (document.hidden) return;
       if (Date.now() - state.lastLoad > 5 * 60000) loadAll();
-      else REG.filter(inDrawWindow).forEach((r) => load(r));
+      else REG.filter((r) => inDrawWindow(r) || (state.failed[r] && Date.now() - state.lastLoad > 60000)).forEach((r) => load(r));
     }, 30000);
   }
 
