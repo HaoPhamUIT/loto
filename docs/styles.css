@@ -176,3 +176,19 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 5px; }
 .ticket-sum.lose { color: #dc2626; }
 .ticket-how { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .board-tabs { position: static; margin: 8px -14px 0; border-top: 1px solid var(--line); }
+
+.summary { width: 100%; border-collapse: collapse; margin: 6px 0 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.summary th, .summary td { padding: 6px 4px; text-align: right; border-top: 1px solid rgba(0,0,0,.08); white-space: nowrap; }
+.summary th:first-child { text-align: left; white-space: normal; }
+.summary th small { display: block; font-weight: 400; opacity: .7; font-size: 11px; }
+.summary td small { display: block; font-size: 11px; font-weight: 600; }
+.summary thead th { font-size: 12px; opacity: .75; font-weight: 600; border-top: 0; }
+.summary tfoot th, .summary tfoot td { font-weight: 700; border-top: 2px solid rgba(0,0,0,.15); }
+.summary td.v.win { color: #15803d; font-weight: 700; }
+.summary td.v.lose { color: #dc2626; font-weight: 700; }
+@media (prefers-color-scheme: dark) { .summary td.v.win { color: #4ade80; } .summary td.v.lose { color: #f87171; } }
+@media (max-width: 420px) { .summary { font-size: 12px; } .summary th, .summary td { padding: 5px 2px; } }
+.total, .ticket { min-width: 0; overflow-wrap: anywhere; }
+.total-main strong { font-size: 20px; }
+.ticket-head { flex-wrap: wrap; }
+.ticket-no { min-width: 0; overflow-wrap: anywhere; }

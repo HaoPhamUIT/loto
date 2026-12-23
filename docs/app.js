@@ -203,7 +203,10 @@
     for (const r of results) {
       win += r.win;
       cost += r.cost;
-      byRegion[r.region] = (byRegion[r.region] || 0) - r.total;
+      const g = byRegion[r.region] || (byRegion[r.region] = { n: 0, cost: 0, win: 0 });
+      g.n++;
+      g.cost += r.cost;
+      g.win += r.win;
       const where = LABEL[r.region] + (r.region === 'mb' ? '' : ' · ' + r.stationNames.join(', '));
       html += '<div class="ticket"><div class="ticket-head"><span class="ticket-no">' + esc(r.bet.number) + ' <small>' + r.bet.type + ' ' + r.bet.amount + 'k · ' + esc(where) + '</small></span>' +
         '<span class="ticket-sum' + tone(-r.total) + '">' + signed(-r.total) + '</span></div>' +
@@ -227,12 +230,19 @@
     }
 
     const net = cost - win;
-    const split = REG.filter((r) => r in byRegion).map((r) => X.REGIONS[r].name + ' ' + signed(byRegion[r])).join(' · ');
+    const verdict = (n) => (n > 0 ? 'Lời ' : n < 0 ? 'Lỗ ' : 'Hoà ') + X.formatVnd(Math.abs(n));
+    const num = (n) => Math.round(n).toLocaleString('vi-VN');
+    const row = (label, g) => { const d = g.cost - g.win; return '<tr><th>' + esc(label) + ' <small>' + g.n + ' con</small></th><td>' + num(g.cost) + '</td><td>' + num(g.win) + '</td><td class="v' + tone(d) + '"><small>' + (d > 0 ? 'Lời' : d < 0 ? 'Lỗ' : 'Hoà') + '</small>' + num(Math.abs(d)) + '</td></tr>'; };
+    const anyDay = REG.map(dayFor).find(Boolean);
+    const dayLabel = anyDay ? anyDay.weekday + ', ' + String(anyDay.date.d).padStart(2, '0') + '/' + String(anyDay.date.m).padStart(2, '0') + '/' + anyDay.date.y : '';
+    const split = '<table class="summary"><thead><tr><th>Miền</th><th>Xác</th><th>Trúng</th><th>Lời / lỗ</th></tr></thead><tbody>' +
+      REG.filter((r) => byRegion[r]).map((r) => row(X.REGIONS[r].name, byRegion[r])).join('') +
+      '</tbody><tfoot>' + row('Tổng', { n: results.length, cost, win }) + '</tfoot></table>';
     const head = results.length
       ? '<div class="total' + (net > 0 ? ' win' : net < 0 ? ' lose' : ' none') + '">' +
-        '<div class="total-main"><span>' + results.length + ' con</span><strong>' + signed(net) + '</strong></div>' +
+        '<div class="total-main"><span>' + results.length + ' con · ' + esc(dayLabel) + '</span><strong>' + verdict(net) + '</strong></div>' +
         '<div class="total-detail">Xác ' + X.formatVnd(cost) + ' − Trúng ' + X.formatVnd(win) + ' = ' + signed(net) + '</div>' +
-        '<div class="total-detail">' + esc(split) + '</div>' +
+        split +
         '<div class="total-breakdown">Xác: A, B = cược × 0,7; lô × 14,4 (MB × 21,6); lô 3 con × 11,5. Tổng = xác − trúng. Dương: mình lời; âm: mình lỗ.</div>' +
         '</div>'
       : '';
