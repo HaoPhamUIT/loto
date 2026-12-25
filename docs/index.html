@@ -12,7 +12,7 @@
 #pin-screen.hidden{display:none}
 #pin-box{text-align:center;padding:20px}
 #pin-box h2{color:#fff;margin-bottom:20px;font-size:1.5rem}
-#pin-input{font-size:24px;padding:15px 20px;border-radius:8px;border:2px solid #198754;outline:none;text-align:center;letter-spacing:8px;width:150px;margin-bottom:15px}
+#pin-input{font-size:24px;padding:15px 20px;border-radius:8px;border:2px solid #198754;outline:none;text-align:center;letter-spacing:8px;width:200px;margin-bottom:15px}
 #pin-input:focus{border-color:#28a745}
 #pin-error{color:#ffc107;margin-bottom:15px;min-height:24px}
 #pin-btn{background:#198754;color:#fff;border:none;padding:12px 40px;font-size:18px;border-radius:8px;cursor:pointer}
@@ -20,7 +20,7 @@
 @media (max-width:480px){
   #pin-box{padding:15px}
   #pin-box h2{font-size:1.2rem}
-  #pin-input{font-size:20px;padding:12px 15px;width:130px}
+  #pin-input{font-size:20px;padding:12px 15px;width:180px}
 }
 </style>
 </head>
@@ -28,7 +28,7 @@
 <div id="pin-screen">
   <div id="pin-box">
     <h2>Nhập mã PIN</h2>
-    <input type="number" id="pin-input" maxlength="5" placeholder="·····" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
+    <input type="number" id="pin-input" maxlength="6" placeholder="······" autocomplete="off" inputmode="numeric" pattern="[0-9]*">
     <p id="pin-error"></p>
     <button id="pin-btn">Vào</button>
   </div>
@@ -79,9 +79,9 @@
 <script src="app.js"></script>
 <script>
 (function(){
-  const PIN='23455';
-  const KEY='loto_access';
-  const KEY_TIME='loto_access_time';
+  const PIN='132026';
+  const KEY='loto_access_v2';
+  const KEY_TIME='loto_access_time_v2';
   const TIMEOUT=10*60*1000;
   const screen=document.getElementById('pin-screen');
   const input=document.getElementById('pin-input');
