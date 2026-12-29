@@ -8,13 +8,16 @@
   const PRIZE_ORDER = ['DB', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
   const PRIZE_LABEL = { DB: 'Đặc biệt', G1: 'Giải nhất', G2: 'Giải nhì', G3: 'Giải ba', G4: 'Giải tư', G5: 'Giải năm', G6: 'Giải sáu', G7: 'Giải bảy', G8: 'Giải tám' };
 
-  const TYPES = ['A', 'B', 'AB', 'C', 'XC'];
+  const TYPES = ['A', 'B', 'AB', 'C', 'XC', 'D'];
   const UNIT = 1000;
   const RATE = 0.7;
   const LO_RATE = 14.4;
   const LO_RATE_MB = 21.6;
   const LO3_RATE = 11.5;
   const PAY_LO3 = 620;
+  const DA_RATE = 22;
+  const DA_RATE_MB = 36;
+  const PAY_DA = 620;
   const PAY = { A: 70, B: 70, C: 80, XC: 600 };
 
   function prizeCount(board) {
@@ -27,6 +30,7 @@
       B: { name: 'Đuôi', rule: 'Trùng 2 số cuối giải ĐB. 3 con: 3 số cuối ĐB, trúng × 600', pay: PAY.B },
       AB: { name: 'Đầu đuôi', rule: 'A và B, mỗi bên một lần tiền', pay: PAY.A },
       C: { name: 'Lô', rule: 'Trùng 2 số cuối mọi giải, mỗi lần ra tính một lần', pay: PAY.C },
+      D: { name: 'Đá', rule: 'Cặp 2 số, cả 2 cùng ra 2 số cuối ở các giải mới trúng, trúng × 620 (xác MN/MT × 22, MB × 36)', pay: PAY_DA },
       XC: { name: 'Xỉu chủ', rule: 'Như AB 3 con: giải 7 và 3 số cuối ĐB, trúng × 600', pay: PAY.XC },
     };
     return prizes[type];
@@ -162,7 +166,7 @@
     return Object.values(by).sort((a, b) => (a.id < b.id ? 1 : -1));
   }
 
-  const TYPE_WORDS = { a: 'A', b: 'B', ab: 'AB', c: 'C', lo: 'C', xc: 'XC' };
+  const TYPE_WORDS = { a: 'A', b: 'B', ab: 'AB', c: 'C', lo: 'C', xc: 'XC', d: 'D' };
   const ALIAS = {
     tp: ['hochiminh', 'tphcm'], hcm: ['hochiminh', 'tphcm'], sg: ['hochiminh', 'tphcm'],
     dl: ['dalat', 'lamdong'], dalat: ['dalat', 'lamdong'], ld: ['lamdong', 'dalat'],
@@ -194,7 +198,7 @@
 
   function parseLine(raw, lineNo, bets, errors) {
     const s = norm(raw)
-      .replace(/(^|[^a-z])((?:ab|xc|lo|a|b|c)\s*\d+),(\d)(?!\d)/g, '$1$2_$3')
+      .replace(/(^|[^a-z])((?:ab|xc|lo|a|b|c|d)\s*\d+),(\d)(?!\d)/g, '$1$2_$3')
       .replace(/(^|[^\d])(\d)\s*(?:dai|d)(?![a-z])/g, '$1 @all$2 ')
       .replace(/(^|[^\d])(\d)\s*phu(?![a-z])/g, '$1 @phu$2 ')
       .replace(/(\d)\s*(?:k|n|ngan|nghin)(?![a-z])/g, '$1 ');
@@ -231,6 +235,13 @@
         if (pending.length) { nums = pending; pending = []; }
         else if (afterAmount && group.length) nums = group;
         else { err(tok.toUpperCase() + amt + ' thiếu số'); continue; }
+        if (type === 'D') {
+          if (nums.length !== 2 || nums.some((n) => n.length !== 2)) { err('Đá cần đúng 2 số 2 chữ số: ' + nums.join(' ')); group = []; afterAmount = false; continue; }
+          bets.push({ number: nums.join('-'), numbers: nums, type, amount: +amt.replace('_', '.'), region, regions, stations: scope, line: lineNo });
+          group = [];
+          afterAmount = false;
+          continue;
+        }
         group = nums;
         afterAmount = true;
         for (const number of nums) {
@@ -368,6 +379,12 @@
 
   function checkBet(bet, board) {
     const money = bet.amount * UNIT;
+    if (bet.type === 'D') {
+      const all = getAllNumbers(board).map((x) => x.num.slice(-2));
+      const [x, y] = bet.numbers;
+      const times = Math.min(all.filter((n) => n === x).length, all.filter((n) => n === y).length);
+      return times ? [{ kind: 'D', key: 'Lô', hit: bet.number, amount: money * PAY_DA * times }] : [];
+    }
     const db = (board.DB || [])[0] || '';
     const wins = [];
     const add = (kind, key, hit, pay) => wins.push({ kind, key, hit, amount: money * pay });
@@ -397,6 +414,10 @@
     const g = 'giải ' + headKey(board, len).slice(1);
     const lo = board.G8 ? LO_RATE : LO_RATE_MB;
     const k = RATE;
+    if (bet.type === 'D') {
+      const r = board.G8 ? DA_RATE : DA_RATE_MB;
+      return { cost: money * r, how: bet.amount + 'k × ' + r + ' (đá)' };
+    }
     if (bet.type === 'C' && len === 3) return { cost: money * LO3_RATE, how: bet.amount + 'k × ' + LO3_RATE + ' (lô 3 con)' };
     if (bet.type === 'C') return { cost: money * lo, how: bet.amount + 'k × ' + lo };
     if (bet.type === 'A') return { cost: money * a * k, how: a > 1 ? bet.amount + 'k × ' + a + ' số ' + g + ' × ' + k : bet.amount + 'k × ' + k };

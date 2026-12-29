@@ -98,3 +98,19 @@ test('parseBets reads c17,5k as 17.5 nghìn, comma elsewhere stays a separator',
   const got = r.bets.map((b) => b.number + b.type + b.amount);
   assert.deepStrictEqual(got, ['06C17.5', '16C17.5', '48C20', '84C20', '10AB10', '52AB10']);
 });
+
+test('đá D: cả 2 số phải ra 2 số cuối, xác MN × 22, MB × 36, trúng × 620', () => {
+  const L = require('../docs/lib.js');
+  const days = {
+    mb: { date: { d: 1, m: 1, y: 2026 }, stations: [{ name: 'Miền Bắc', board: { DB: ['11122'], G1: ['00034'] } }] },
+    mn: { date: { d: 5, m: 1, y: 2026 }, stations: [{ name: 'A', board: { G8: ['12'], DB: ['000023'] } }, { name: 'B', board: { G8: ['12'], DB: ['111112'] } }] },
+  };
+  const run = (text) => L.checkBets(L.planBets(L.parseBets(text).bets, days).plans);
+  const [mb] = run('mb 22.34 d10k');
+  assert.strictEqual(mb.cost, 360000);
+  assert.strictEqual(mb.win, 6200000);
+  const [mn] = run('mn 2d 12 23 d10');
+  assert.strictEqual(mn.cost, 440000);
+  assert.strictEqual(mn.win, 6200000);
+  assert.strictEqual(run('mb 22 99 d10')[0].win, 0);
+});
