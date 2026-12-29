@@ -194,10 +194,11 @@
 
   function parseLine(raw, lineNo, bets, errors) {
     const s = norm(raw)
+      .replace(/(^|[^a-z])((?:ab|xc|lo|a|b|c)\s*\d+),(\d)(?!\d)/g, '$1$2_$3')
       .replace(/(^|[^\d])(\d)\s*(?:dai|d)(?![a-z])/g, '$1 @all$2 ')
       .replace(/(^|[^\d])(\d)\s*phu(?![a-z])/g, '$1 @phu$2 ')
       .replace(/(\d)\s*(?:k|n|ngan|nghin)(?![a-z])/g, '$1 ');
-    const tokens = s.match(/@[a-z]+\d|\d+|[a-z]+/g) || [];
+    const tokens = s.match(/@[a-z]+\d|\d+(?:_\d)?|[a-z]+/g) || [];
     const regions = [];
     for (const t of tokens) if (/^(mn|mt|mb)$/.test(t) && !regions.includes(t.toUpperCase())) regions.push(t.toUpperCase());
     const region = regions[0] || null;
@@ -224,7 +225,7 @@
       if (type) {
         collecting = false;
         const amt = tokens[i + 1];
-        if (!amt || !/^\d+$/.test(amt)) { err(tok.toUpperCase() + ' thiếu tiền'); pending = []; afterAmount = false; continue; }
+        if (!amt || !/^\d+(_\d)?$/.test(amt)) { err(tok.toUpperCase() + ' thiếu tiền'); pending = []; afterAmount = false; continue; }
         i++;
         let nums;
         if (pending.length) { nums = pending; pending = []; }
@@ -235,7 +236,7 @@
         for (const number of nums) {
           const ok = type === 'XC' ? number.length === 3 : number.length === 2 || number.length === 3;
           if (!ok) { err(number + ' ' + type + ' cần ' + (type === 'XC' ? '3' : '2 hoặc 3') + ' chữ số'); continue; }
-          bets.push({ number, type, amount: +amt, region, regions, stations: scope, line: lineNo });
+          bets.push({ number, type, amount: +amt.replace('_', '.'), region, regions, stations: scope, line: lineNo });
         }
         continue;
       }

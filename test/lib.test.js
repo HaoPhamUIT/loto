@@ -91,3 +91,10 @@ test('getPrize has correct values for each region', () => {
   assert.strictEqual(X.getPrize('mb', 'C').mult, 21.6);
   assert.strictEqual(X.getPrize('mn', 'C').mult, 14.4);
 });
+
+test('parseBets reads c17,5k as 17.5 nghìn, comma elsewhere stays a separator', () => {
+  const r = require('../docs/lib.js').parseBets('BL 06.16 c17,5k\nBL 48,84,C20\nBL 10 ab10,52 ab10');
+  assert.deepStrictEqual(r.errors, []);
+  const got = r.bets.map((b) => b.number + b.type + b.amount);
+  assert.deepStrictEqual(got, ['06C17.5', '16C17.5', '48C20', '84C20', '10AB10', '52AB10']);
+});
