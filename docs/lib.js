@@ -197,7 +197,16 @@
   }
 
   function parseLine(raw, lineNo, bets, errors) {
+    const range = (all, pre, x, y) => {
+      const n1 = +x;
+      const n2 = +y;
+      if (x.length !== y.length || n1 > n2) { errors.push('Dòng ' + lineNo + ': ' + x + ' đến ' + y + ' không hợp lệ'); return pre + ' '; }
+      const list = [];
+      for (let n = n1; n <= n2; n++) list.push(String(n).padStart(x.length, '0'));
+      return pre + ' ' + list.join(' ') + ' ';
+    };
     const s = norm(raw)
+      .replace(/(^|[^a-z\d])(\d{2,3})(?:k|\s+(?:den|toi)\s+)(\d{2,3})(?!\d)(?![a-z])/g, (m, pre, x, y) => range(m, pre, x, y))
       .replace(/(^|[^a-z])((?:ab|xc|lo|a|b|c|d)\s*\d+),(\d)(?!\d)/g, '$1$2_$3')
       .replace(/(^|[^\d])(\d)\s*(?:dai|d)(?![a-z])/g, '$1 @all$2 ')
       .replace(/(^|[^\d])(\d)\s*phu(?![a-z])/g, '$1 @phu$2 ')

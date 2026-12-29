@@ -114,3 +114,14 @@ test('đá D: cả 2 số phải ra 2 số cuối, xác MN × 22, MB × 36, trú
   assert.strictEqual(mn.win, 6200000);
   assert.strictEqual(run('mb 22 99 d10')[0].win, 0);
 });
+
+test('khoảng số: 20k29 và "20 đến 29" liệt kê đủ số', () => {
+  const L = require('../docs/lib.js');
+  const a = L.parseBets('mb 20k29 c20');
+  assert.deepStrictEqual(a.bets.map((b) => b.number), ['20', '21', '22', '23', '24', '25', '26', '27', '28', '29']);
+  assert.strictEqual(a.bets[0].amount, 20);
+  assert.strictEqual(L.parseBets('mb 20 đến 50 ab100').bets.length, 31);
+  assert.strictEqual(L.parseBets('mb 05k08 c5').bets[0].number, '05');
+  assert.strictEqual(L.parseBets('mb 17 ab100k 30 c5').bets.length, 2);
+  assert.ok(L.parseBets('mb 29k20 c5').errors.length > 0);
+});
